@@ -17,6 +17,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.net.URI;
 import java.time.Instant;
@@ -68,6 +69,9 @@ class RegulatoryIngestionServiceClientTest {
 	private static final RegulatoryIngestionFileRequestDto FILE_REQUEST = new RegulatoryIngestionFileRequestDto(
 			FRAMEWORK_ID, "DORA", "https://eur-lex.europa.eu/eli/reg/2022/2554/oj", "OJ L 333",
 			LocalDate.parse("2022-12-27"), "admin-console");
+
+	private static final RegulatoryIngestionRequirementRequestDto REQUIREMENT_REQUEST = new RegulatoryIngestionRequirementRequestDto(
+			FILE_ID, PARENT_ID, "Art. 5(2)", "Governance", "Financial entities shall...", "admin-console");
 
 	@Autowired
 	private RegulatoryIngestionServiceClient client;
@@ -298,5 +302,64 @@ class RegulatoryIngestionServiceClientTest {
 		assertThat(client.findAllRequirements()).containsExactly(new RegulatoryIngestionRequirementResponseDto(
 				REQUIREMENT_ID, FILE_ID, PARENT_ID, "Art. 5(1)", "Governance", "Financial entities shall...", CREATED_AT,
 				"admin-console"));
+	}
+
+	@Test
+	void createRequirementPostsTheRequestAndReturnsTheIdFromTheLocation() {
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements"))
+			.andExpect(method(HttpMethod.POST))
+			.andExpect(content().json("{\"fileId\":\"" + FILE_ID + "\",\"parentRequirementId\":\"" + PARENT_ID + "\","
+					+ "\"provisionRef\":\"Art. 5(2)\",\"heading\":\"Governance\",\"text\":\"Financial entities shall...\","
+					+ "\"createdBy\":\"admin-console\"}", true))
+			.andRespond(withStatus(HttpStatus.CREATED)
+				.location(URI.create("http://ingestion.test/api/v1/requirements/" + REQUIREMENT_ID)));
+
+		assertThat(client.createRequirement(REQUIREMENT_REQUEST)).isEqualTo(REQUIREMENT_ID);
+	}
+
+	@Test
+	void createRequirementWithoutALocationThrows() {
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements")).andRespond(withStatus(HttpStatus.CREATED));
+
+		assertThatThrownBy(() -> client.createRequirement(REQUIREMENT_REQUEST)).isInstanceOf(RestClientException.class)
+			.hasMessage("The regulatory ingestion service did not return the location of the new requirement");
+	}
+
+	@Test
+	void createRequirementWithAParentInAnotherFileKeepsTheBadRequest() {
+		String problem = "{\"status\":400,\"detail\":\"Parent requirement " + PARENT_ID
+				+ " is not in file " + FILE_ID + "\"}";
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements"))
+			.andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.createRequirement(REQUIREMENT_REQUEST))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void deleteRequirementSendsADeleteRequest() {
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.DELETE))
+			.andRespond(withNoContent());
+
+		client.deleteRequirement(REQUIREMENT_ID);
+	}
+
+	@Test
+	void deleteRequirementWithChildrenKeepsTheConflict() {
+		String problem = "{\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID
+				+ " has child requirements. Delete them first.\"}";
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.DELETE))
+			.andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.deleteRequirement(REQUIREMENT_ID))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
 	}
 }

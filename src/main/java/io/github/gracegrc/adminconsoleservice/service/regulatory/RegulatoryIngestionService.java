@@ -4,6 +4,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
@@ -30,6 +31,10 @@ public interface RegulatoryIngestionService {
 
 	void deleteFile(UUID id);
 
+	UUID createRequirement(RegulatoryRequirementRequestDto request);
+
 	List<RegulatoryIngestionRequirementResponseDto> findAllRequirements();
+
+	void deleteRequirement(UUID id);
 
 }

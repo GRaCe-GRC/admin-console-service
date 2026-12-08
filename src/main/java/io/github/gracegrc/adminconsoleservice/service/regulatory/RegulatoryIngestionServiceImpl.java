@@ -4,10 +4,12 @@ import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryIngestionSer
 import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryAuthorityMapper;
 import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFileMapper;
 import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFrameworkMapper;
+import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryRequirementMapper;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
@@ -77,8 +79,19 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
+	public UUID createRequirement(RegulatoryRequirementRequestDto request) {
+		return regulatoryIngestionServiceClient
+			.createRequirement(RegulatoryRequirementMapper.toIngestionRequest(request, CREATED_BY));
+	}
+
+	@Override
 	public List<RegulatoryIngestionRequirementResponseDto> findAllRequirements() {
 		return regulatoryIngestionServiceClient.findAllRequirements();
+	}
+
+	@Override
+	public void deleteRequirement(UUID id) {
+		regulatoryIngestionServiceClient.deleteRequirement(id);
 	}
 
 }

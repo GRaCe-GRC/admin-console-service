@@ -6,9 +6,11 @@ import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryApiClient;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -55,6 +57,14 @@ class RegulatoryApiServiceImplTest {
 		then(regulatoryApiClient).should()
 			.updateFile(FILE_ID, new RegulatoryApiFileUpdateRequestDto("DORA", "https://example.org/dora", "OJ L 333",
 					publicationDate));
+	}
+
+	@Test
+	void updateRequirementSendsEveryFieldToTheRegulatoryApi() {
+		regulatoryApiService.updateRequirement(ID, new RegulatoryRequirementUpdateRequestDto("Art. 5", null, null));
+
+		then(regulatoryApiClient).should()
+			.updateRequirement(ID, new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null));
 	}
 
 }
