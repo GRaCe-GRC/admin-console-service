@@ -6,6 +6,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.net.URI;
 import java.util.List;
@@ -101,12 +102,27 @@ public class RegulatoryIngestionServiceClient {
 		regulatoryIngestionServiceRestClient.delete().uri(FILES_PATH + "/{id}", id).retrieve().toBodilessEntity();
 	}
 
+	public UUID createRequirement(RegulatoryIngestionRequirementRequestDto request) {
+		URI location = regulatoryIngestionServiceRestClient.post()
+			.uri(REQUIREMENTS_PATH)
+			.body(request)
+			.retrieve()
+			.toBodilessEntity()
+			.getHeaders()
+			.getLocation();
+		return idFrom(location, "requirement");
+	}
+
 	public List<RegulatoryIngestionRequirementResponseDto> findAllRequirements() {
 		return regulatoryIngestionServiceRestClient.get()
 			.uri(REQUIREMENTS_PATH)
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {
 			});
+	}
+
+	public void deleteRequirement(UUID id) {
+		regulatoryIngestionServiceRestClient.delete().uri(REQUIREMENTS_PATH + "/{id}", id).retrieve().toBodilessEntity();
 	}
 
 	private static UUID idFrom(URI location, String resource) {

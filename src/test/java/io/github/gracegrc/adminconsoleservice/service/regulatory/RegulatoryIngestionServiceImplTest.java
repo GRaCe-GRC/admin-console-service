@@ -9,12 +9,14 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -132,5 +134,25 @@ class RegulatoryIngestionServiceImplTest {
 		given(regulatoryIngestionServiceClient.findAllRequirements()).willReturn(requirements);
 
 		assertThat(regulatoryIngestionService.findAllRequirements()).isEqualTo(requirements);
+	}
+
+	@Test
+	void createRequirementSendsTheRequestWithCreatedByAdminConsole() {
+		UUID requirementId = UUID.fromString("5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f");
+		UUID parentId = UUID.fromString("6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f1a");
+		given(regulatoryIngestionServiceClient.createRequirement(new RegulatoryIngestionRequirementRequestDto(ID,
+				parentId, "Art. 5(2)", "Governance", "Financial entities shall...", "admin-console")))
+			.willReturn(requirementId);
+
+		assertThat(regulatoryIngestionService.createRequirement(new RegulatoryRequirementRequestDto(ID, parentId,
+				"Art. 5(2)", "Governance", "Financial entities shall...")))
+			.isEqualTo(requirementId);
+	}
+
+	@Test
+	void deleteRequirementAsksTheClientToDeleteIt() {
+		regulatoryIngestionService.deleteRequirement(ID);
+
+		then(regulatoryIngestionServiceClient).should().deleteRequirement(ID);
 	}
 }

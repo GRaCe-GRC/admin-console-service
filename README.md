@@ -50,6 +50,9 @@ Endpoints are shaped around the admin console screens, not the domain.
 | `POST /api/dashboard/files` | `frameworkId`, `title`, `sourceUrl`, `versionLabel`, `publicationDate` | `201`, empty body, `Location` header (`/api/dashboard/files/{id}`) |
 | `PUT /api/dashboard/files/{id}` | `title`, `sourceUrl`, `versionLabel`, `publicationDate` | `204`, empty body |
 | `DELETE /api/dashboard/files/{id}` | | `204`, empty body |
+| `POST /api/dashboard/requirements` | `fileId`, `parentRequirementId` (optional), `provisionRef`, `heading` (optional), `text` (optional) | `201`, empty body, `Location` header (`/api/dashboard/requirements/{id}`) |
+| `PUT /api/dashboard/requirements/{id}` | `provisionRef`, `heading` (optional), `text` (optional) | `204`, empty body |
+| `DELETE /api/dashboard/requirements/{id}` | | `204`, empty body |
 | `POST /api/dashboard/control-groups` | `parentGroupId` (optional), `groupRef`, `title` | `201`, empty body, `Location` header (`/api/dashboard/control-groups/{id}`) |
 | `PUT /api/dashboard/control-groups/{id}` | `parentGroupId` (optional), `groupRef`, `title` | `204`, empty body |
 | `DELETE /api/dashboard/control-groups/{id}` | | `204`, empty body |
@@ -60,11 +63,18 @@ Endpoints are shaped around the admin console screens, not the domain.
 | `PUT /api/dashboard/mappings/{id}` | `rationale` | `204`, empty body |
 | `DELETE /api/dashboard/mappings/{id}` | | `204`, empty body |
 
-New authorities, frameworks, files and mappings get `createdBy = admin-console` until authentication exists.
+New authorities, frameworks, files, requirements and mappings get `createdBy = admin-console` until authentication exists.
 Creates and deletes go through the ingestion service; edits (`PUT`) go to the Regulatory API
 directly. A `PUT` replaces every editable field: an optional field left out of the body (for
 example a framework's `citation` or a file's `sourceUrl`) is cleared; `enabled` is required. `publicationDate` is a date (`YYYY-MM-DD`). Deleting a file that
 still has requirements returns the ingestion service's `409`.
+
+A requirement belongs to a file and, optionally, to a parent requirement of the same file. Its
+`PUT` replaces `provisionRef`, `heading` and `text` (a `heading` or `text` left out is cleared);
+`fileId` and `parentRequirementId` never change. The called services' answers are returned
+unchanged: `400` for a parent in another file, `404` for an unknown file, parent or requirement,
+`409` for a `provisionRef` that the file already uses or when deleting a requirement that still has
+child requirements.
 
 Control groups and controls are written straight to the Control API. New ones get
 `createdBy = admin-console` as well. A `PUT` replaces every field, as the Control API does: an
@@ -111,7 +121,7 @@ Control API, and control mappings from the Control Mapping API, in
   `[]`.
 
 Requests are validated here (`400` with an `errors` field per property); `4xx` problem details from
-the called services (for example `404` unknown authority, framework, file or mapping, `409`
+the called services (for example `404` unknown authority, framework, file, requirement or mapping, `409`
 duplicate name, a framework that still has files or a requirement already mapped to the control) are
 returned unchanged; when one of them fails, cannot be reached or returns no `Location` for a create,
 the response is `502`. The HTTP calls are in
@@ -137,6 +147,13 @@ curl -s -i -X PUT -H 'Content-Type: application/json' \
   -d '{"title":"DORA","sourceUrl":"https://eur-lex.europa.eu/eli/reg/2022/2554/oj","versionLabel":"OJ L 333, corrigendum","publicationDate":"2022-12-27"}' \
   http://localhost:8082/api/dashboard/files/<file id>
 curl -s -i -X DELETE http://localhost:8082/api/dashboard/files/<file id>
+curl -s -i -H 'Content-Type: application/json' \
+  -d '{"fileId":"<file id>","parentRequirementId":"<parent requirement id>","provisionRef":"Art. 5(2)","heading":"Governance","text":"Financial entities shall..."}' \
+  http://localhost:8082/api/dashboard/requirements
+curl -s -i -X PUT -H 'Content-Type: application/json' \
+  -d '{"provisionRef":"Art. 5(2)","heading":"Governance and organisation","text":"Financial entities shall..."}' \
+  http://localhost:8082/api/dashboard/requirements/<requirement id>
+curl -s -i -X DELETE http://localhost:8082/api/dashboard/requirements/<requirement id>
 curl -s -i -H 'Content-Type: application/json' \
   -d '{"groupRef":"AC","title":"Access Control"}' \
   http://localhost:8082/api/dashboard/control-groups

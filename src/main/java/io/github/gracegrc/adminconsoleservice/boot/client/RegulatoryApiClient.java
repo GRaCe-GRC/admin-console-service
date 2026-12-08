@@ -3,6 +3,7 @@ package io.github.gracegrc.adminconsoleservice.boot.client;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ public class RegulatoryApiClient {
 	private static final String FRAMEWORKS_PATH = "/api/v1/frameworks";
 
 	private static final String FILES_PATH = "/api/v1/files";
+
+	private static final String REQUIREMENTS_PATH = "/api/v1/requirements";
 
 	private final RestClient regulatoryApiRestClient;
 
@@ -45,6 +48,14 @@ public class RegulatoryApiClient {
 	public void updateFile(UUID id, RegulatoryApiFileUpdateRequestDto request) {
 		call(() -> regulatoryApiRestClient.put()
 			.uri(FILES_PATH + "/{id}", id)
+			.body(request)
+			.retrieve()
+			.toBodilessEntity());
+	}
+
+	public void updateRequirement(UUID id, RegulatoryApiRequirementUpdateRequestDto request) {
+		call(() -> regulatoryApiRestClient.put()
+			.uri(REQUIREMENTS_PATH + "/{id}", id)
 			.body(request)
 			.retrieve()
 			.toBodilessEntity());

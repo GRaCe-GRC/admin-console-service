@@ -28,6 +28,8 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileReq
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
@@ -93,6 +95,21 @@ class AdminConsoleServiceControllerTest {
 			"https://example.org/dora", "OJ L 333", LocalDate.parse("2022-12-27"));
 
 	private static final UUID REQUIREMENT_ID = UUID.fromString("5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f");
+
+	private static final UUID PARENT_REQUIREMENT_ID = UUID.fromString("4c5d6e7f-0a1b-4b2c-9d3e-4f5a6b7c8d9e");
+
+	private static final String REQUIREMENT_BODY = "{\"fileId\":\"" + FILE_ID + "\",\"parentRequirementId\":\""
+			+ PARENT_REQUIREMENT_ID + "\",\"provisionRef\":\"Art. 5(2)\",\"heading\":\"Governance\","
+			+ "\"text\":\"Financial entities shall...\"}";
+
+	private static final RegulatoryRequirementRequestDto REQUIREMENT_REQUEST = new RegulatoryRequirementRequestDto(
+			FILE_ID, PARENT_REQUIREMENT_ID, "Art. 5(2)", "Governance", "Financial entities shall...");
+
+	private static final String REQUIREMENT_UPDATE_BODY = "{\"provisionRef\":\"Art. 5(2)\",\"heading\":\"Governance\","
+			+ "\"text\":\"Financial entities shall...\"}";
+
+	private static final RegulatoryRequirementUpdateRequestDto REQUIREMENT_UPDATE_REQUEST = new RegulatoryRequirementUpdateRequestDto(
+			"Art. 5(2)", "Governance", "Financial entities shall...");
 
 	private static final UUID CONTROL_ID = UUID.fromString("80910213-4d5e-4f60-b172-8d9e0f1a2b3c");
 
@@ -762,6 +779,244 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteFileWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/files/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void postRequirementCreatesItAndReturnsItsLocation() {
+		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willReturn(REQUIREMENT_ID);
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_BODY))
+			.hasStatus(HttpStatus.CREATED)
+			.hasHeader("Location", "http://localhost/api/dashboard/requirements/" + REQUIREMENT_ID)
+			.body()
+			.isEmpty();
+	}
+
+	@Test
+	void postRequirementWithoutAParentCreatesATopLevelRequirement() {
+		given(regulatoryIngestionService
+			.createRequirement(new RegulatoryRequirementRequestDto(FILE_ID, null, "Art. 5", null, null)))
+			.willReturn(REQUIREMENT_ID);
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"fileId\":\"" + FILE_ID + "\",\"provisionRef\":\"Art. 5\"}"))
+			.hasStatus(HttpStatus.CREATED)
+			.hasHeader("Location", "http://localhost/api/dashboard/requirements/" + REQUIREMENT_ID);
+	}
+
+	@Test
+	void postRequirementWithInvalidFieldsReturnsBadRequestWithTheErrors() {
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"provisionRef\":\" \",\"heading\":\"" + "x".repeat(256) + "\"}"))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"fileId\":\"must not be null\","
+					+ "\"provisionRef\":\"must not be blank\",\"heading\":\"size must be between 0 and 255\"}}");
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void postRequirementWithAParentInAnotherFileReturnsTheBadRequestUnchanged() {
+		String problem = "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Parent requirement "
+				+ PARENT_REQUIREMENT_ID + " is not in file " + FILE_ID + "\"}";
+		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST))
+			.willThrow(clientError(HttpStatus.BAD_REQUEST, "Bad Request", problem));
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_BODY))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void postRequirementForAnUnknownFileReturnsTheNotFoundUnchanged() {
+		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"File " + FILE_ID + " not found\"}";
+		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willThrow(notFound(problem));
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_BODY))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void postRequirementWithADuplicateProvisionReturnsTheConflictUnchanged() {
+		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A requirement with provision "
+				+ "reference 'Art. 5(2)' already exists in file " + FILE_ID + "\"}";
+		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willThrow(conflict(problem));
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_BODY))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void postRequirementWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
+		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST))
+			.willThrow(new ResourceAccessException("Connection refused"));
+
+		assertThat(mvc.post()
+			.uri("/api/dashboard/requirements")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_BODY))
+			.hasStatus(HttpStatus.BAD_GATEWAY)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The regulatory ingestion service is unavailable\"}");
+	}
+
+	@Test
+	void putRequirementUpdatesItAndReturnsNoContent() {
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_UPDATE_BODY))
+			.hasStatus(HttpStatus.NO_CONTENT)
+			.body()
+			.isEmpty();
+		then(regulatoryApiService).should().updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
+	}
+
+	@Test
+	void putRequirementWithOnlyAProvisionRefClearsTheOptionalFields() {
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"provisionRef\":\"Art. 5\"}"))
+			.hasStatus(HttpStatus.NO_CONTENT);
+		then(regulatoryApiService).should()
+			.updateRequirement(REQUIREMENT_ID, new RegulatoryRequirementUpdateRequestDto("Art. 5", null, null));
+	}
+
+	@Test
+	void putRequirementWithInvalidFieldsReturnsBadRequestWithTheErrors() {
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"heading\":\"" + "x".repeat(256) + "\"}"))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"provisionRef\":\"must not be blank\","
+					+ "\"heading\":\"size must be between 0 and 255\"}}");
+		then(regulatoryApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void putRequirementWithAMalformedIdReturnsBadRequest() {
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/not-a-uuid")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_UPDATE_BODY))
+			.hasStatus(HttpStatus.BAD_REQUEST);
+		then(regulatoryApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void putRequirementWithAnUnknownIdReturnsTheNotFoundUnchanged() {
+		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID
+				+ " not found\"}";
+		willThrow(notFound(problem)).given(regulatoryApiService)
+			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
+
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_UPDATE_BODY))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void putRequirementWithADuplicateProvisionReturnsTheConflictUnchanged() {
+		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A requirement with provision "
+				+ "reference 'Art. 5(2)' already exists in file " + FILE_ID + "\"}";
+		willThrow(conflict(problem)).given(regulatoryApiService)
+			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
+
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_UPDATE_BODY))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void putRequirementWhenTheRegulatoryApiFailsReturnsBadGateway() {
+		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryApiService)
+			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
+
+		assertThat(mvc.put()
+			.uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(REQUIREMENT_UPDATE_BODY))
+			.hasStatus(HttpStatus.BAD_GATEWAY)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The regulatory API returned 500\"}");
+	}
+
+	@Test
+	void deleteRequirementReturnsNoContent() {
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
+			.hasStatus(HttpStatus.NO_CONTENT)
+			.body()
+			.isEmpty();
+		then(regulatoryIngestionService).should().deleteRequirement(REQUIREMENT_ID);
+	}
+
+	@Test
+	void deleteRequirementWithChildrenReturnsTheConflictUnchanged() {
+		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID
+				+ " has child requirements. Delete them first.\"}";
+		willThrow(conflict(problem)).given(regulatoryIngestionService).deleteRequirement(REQUIREMENT_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void deleteRequirementWithAnUnknownIdReturnsTheNotFoundUnchanged() {
+		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID
+				+ " not found\"}";
+		willThrow(notFound(problem)).given(regulatoryIngestionService).deleteRequirement(REQUIREMENT_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void deleteRequirementWithAMalformedIdReturnsBadRequest() {
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
 		then(regulatoryIngestionService).shouldHaveNoInteractions();
 	}
 

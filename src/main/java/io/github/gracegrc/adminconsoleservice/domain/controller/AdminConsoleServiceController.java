@@ -13,6 +13,8 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileReq
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
@@ -120,6 +122,26 @@ public class AdminConsoleServiceController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteFile(@PathVariable UUID id) {
 		regulatoryIngestionService.deleteFile(id);
+	}
+
+	@PostMapping("/requirements")
+	public ResponseEntity<Void> createRequirement(@Valid @RequestBody RegulatoryRequirementRequestDto request) {
+		UUID id = regulatoryIngestionService.createRequirement(request);
+		URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
+		return ResponseEntity.created(location).build();
+	}
+
+	@PutMapping("/requirements/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void updateRequirement(@PathVariable UUID id,
+			@Valid @RequestBody RegulatoryRequirementUpdateRequestDto request) {
+		regulatoryApiService.updateRequirement(id, request);
+	}
+
+	@DeleteMapping("/requirements/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void deleteRequirement(@PathVariable UUID id) {
+		regulatoryIngestionService.deleteRequirement(id);
 	}
 
 	@PostMapping("/control-groups")

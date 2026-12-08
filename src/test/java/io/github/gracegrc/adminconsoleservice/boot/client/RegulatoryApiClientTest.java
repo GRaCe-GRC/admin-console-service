@@ -14,6 +14,7 @@ import io.github.gracegrc.adminconsoleservice.boot.RegulatoryApiConfig;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.time.LocalDate;
@@ -41,6 +42,8 @@ class RegulatoryApiClientTest {
 	private static final UUID FRAMEWORK_ID = UUID.fromString("8a1b2c3d-4e5f-4a6b-9c7d-0e1f2a3b4c5d");
 
 	private static final UUID FILE_ID = UUID.fromString("9b2c3d4e-5f60-4b7c-8d9e-1f2a3b4c5d6e");
+
+	private static final UUID REQUIREMENT_ID = UUID.fromString("5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f");
 
 	private static final RegulatoryApiFileUpdateRequestDto FILE_REQUEST = new RegulatoryApiFileUpdateRequestDto(
 			"DORA", "https://eur-lex.europa.eu/eli/reg/2022/2554/oj", "OJ L 333", LocalDate.parse("2022-12-27"));
@@ -124,6 +127,56 @@ class RegulatoryApiClientTest {
 			.andRespond(withSuccess());
 
 		client.updateFile(FILE_ID, new RegulatoryApiFileUpdateRequestDto("DORA", null, null, null));
+	}
+
+	@Test
+	void updateRequirementPutsEveryField() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json("{\"provisionRef\":\"Art. 5(2)\",\"heading\":\"Governance\","
+					+ "\"text\":\"Financial entities shall...\"}", true))
+			.andRespond(withSuccess("{\"id\":\"" + REQUIREMENT_ID + "\",\"provisionRef\":\"Art. 5(2)\"}",
+					MediaType.APPLICATION_JSON));
+
+		client.updateRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementUpdateRequestDto("Art. 5(2)", "Governance", "Financial entities shall..."));
+	}
+
+	@Test
+	void updateRequirementSendsTheClearedFieldsAsNull() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json("{\"provisionRef\":\"Art. 5\",\"heading\":null,\"text\":null}", true))
+			.andRespond(withSuccess());
+
+		client.updateRequirement(REQUIREMENT_ID, new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null));
+	}
+
+	@Test
+	void updateRequirementWithADuplicateProvisionKeepsTheConflict() {
+		String problem = "{\"status\":409,\"detail\":\"A requirement with provision reference 'Art. 5' already exists"
+				+ " in file " + FILE_ID + "\"}";
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.PUT))
+			.andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.updateRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null)))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void updateRequirementWhenTheApiFailsIsThrownAsAnInvalidResponseOfTheRegulatoryApi() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andRespond(withServerError());
+
+		assertThatThrownBy(() -> client.updateRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null)))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The regulatory API returned 500");
 	}
 
 	@Test
