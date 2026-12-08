@@ -16,6 +16,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
+import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
@@ -50,14 +51,18 @@ public class AdminConsoleServiceController {
 
 	private final ControlApiService controlApiService;
 
+	private final MappingService mappingService;
+
 	public AdminConsoleServiceController(RegulatoryIngestionService regulatoryIngestionService,
 			RegulatoryApiService regulatoryApiService, DashboardService dashboardService,
-			ControlMappingApiService controlMappingApiService, ControlApiService controlApiService) {
+			ControlMappingApiService controlMappingApiService, ControlApiService controlApiService,
+			MappingService mappingService) {
 		this.regulatoryIngestionService = regulatoryIngestionService;
 		this.regulatoryApiService = regulatoryApiService;
 		this.dashboardService = dashboardService;
 		this.controlMappingApiService = controlMappingApiService;
 		this.controlApiService = controlApiService;
+		this.mappingService = mappingService;
 	}
 
 	@GetMapping
@@ -185,7 +190,7 @@ public class AdminConsoleServiceController {
 
 	@PostMapping("/mappings")
 	public ResponseEntity<Void> createMapping(@Valid @RequestBody ControlMappingRequestDto request) {
-		UUID id = controlMappingApiService.createMapping(request);
+		UUID id = mappingService.createMapping(request);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
 		return ResponseEntity.created(location).build();
 	}

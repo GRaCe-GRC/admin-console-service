@@ -1,5 +1,7 @@
 package io.github.gracegrc.adminconsoleservice.service.regulatory;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryApiClient;
@@ -10,7 +12,9 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequire
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -57,6 +61,15 @@ class RegulatoryApiServiceImplTest {
 		then(regulatoryApiClient).should()
 			.updateFile(FILE_ID, new RegulatoryApiFileUpdateRequestDto("DORA", "https://example.org/dora", "OJ L 333",
 					publicationDate));
+	}
+
+	@Test
+	void findRequirementByIdReturnsTheRequirementFromTheClient() {
+		RegulatoryApiRequirementResponseDto requirement = new RegulatoryApiRequirementResponseDto(ID, FILE_ID, null,
+				"Art. 5", null, null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
+		given(regulatoryApiClient.findRequirementById(ID)).willReturn(requirement);
+
+		assertThat(regulatoryApiService.findRequirementById(ID)).isEqualTo(requirement);
 	}
 
 	@Test

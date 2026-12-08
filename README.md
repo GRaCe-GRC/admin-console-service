@@ -83,10 +83,14 @@ optional field left out (`parentGroupId`, `groupId`, `parentControlId`, `stateme
 controls, and a control that still has enhancements; `404` for an unknown id, group or parent; `502`
 when the Control API fails, cannot be reached or returns no `Location`.
 
-Mapping writes go straight to the Control Mapping API. `PUT` replaces the rationale: a body without
+Mapping writes go to the Control Mapping API. `PUT` replaces the rationale: a body without
 `rationale` clears it. The Control Mapping API does not check that the requirement and the control
 exist ([ADR 0006](https://github.com/GRaCe-GRC/GRaCe-GRC-docs/blob/main/adr/0006-controls-database-schemas.md)),
-and neither does this service yet; `409` means the requirement is already mapped to the control.
+so before a `POST` this service looks up the requirement (Regulatory API
+`GET /api/v1/requirements/{id}`) and the control (Control API `GET /api/v1/controls/{id}`) in
+parallel, in `domain/service/MappingService`. When either one is unknown, its `404` is returned
+unchanged (it names the requirement or the control) and no mapping is created; when a lookup fails
+the response is `502`. `409` means the requirement is already mapped to the control.
 
 `GET /api/dashboard` reads seven unfiltered lists in parallel (on virtual threads): authorities,
 frameworks, files and requirements from the ingestion service, control groups and controls from the

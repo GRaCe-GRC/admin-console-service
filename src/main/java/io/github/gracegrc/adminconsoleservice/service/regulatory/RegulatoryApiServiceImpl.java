@@ -9,6 +9,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,11 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	@Override
 	public void updateFile(UUID id, RegulatoryFileUpdateRequestDto request) {
 		regulatoryApiClient.updateFile(id, RegulatoryFileMapper.toRegulatoryApiUpdateRequest(request));
+	}
+
+	@Override
+	public RegulatoryApiRequirementResponseDto findRequirementById(UUID id) {
+		return regulatoryApiClient.findRequirementById(id);
 	}
 
 	@Override

@@ -14,9 +14,11 @@ import io.github.gracegrc.adminconsoleservice.boot.RegulatoryApiConfig;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.io.IOException;
 import java.net.ConnectException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -127,6 +129,44 @@ class RegulatoryApiClientTest {
 			.andRespond(withSuccess());
 
 		client.updateFile(FILE_ID, new RegulatoryApiFileUpdateRequestDto("DORA", null, null, null));
+	}
+
+	@Test
+	void findRequirementByIdReturnsTheRequirement() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("{\"id\":\"" + REQUIREMENT_ID + "\",\"fileId\":\"" + FILE_ID + "\","
+					+ "\"parentRequirementId\":null,\"provisionRef\":\"Art. 5\",\"heading\":\"Governance\","
+					+ "\"text\":null,\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findRequirementById(REQUIREMENT_ID)).isEqualTo(new RegulatoryApiRequirementResponseDto(
+				REQUIREMENT_ID, FILE_ID, null, "Art. 5", "Governance", null, Instant.parse("2026-10-01T10:15:30Z"),
+				"admin-console"));
+	}
+
+	@Test
+	void findRequirementByIdForAnUnknownIdKeepsTheNotFound() {
+		String problem = "{\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID + " not found\"}";
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.findRequirementById(REQUIREMENT_ID))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void findRequirementByIdWhenTheApiIsUnreachableIsThrownAsUnavailable() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andRespond(withException(new ConnectException("Connection refused")));
+
+		assertThatThrownBy(() -> client.findRequirementById(REQUIREMENT_ID))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The regulatory API is unavailable");
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package io.github.gracegrc.adminconsoleservice.boot.client;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -51,6 +52,13 @@ public class RegulatoryApiClient {
 			.body(request)
 			.retrieve()
 			.toBodilessEntity());
+	}
+
+	public RegulatoryApiRequirementResponseDto findRequirementById(UUID id) {
+		return call(() -> regulatoryApiRestClient.get()
+			.uri(REQUIREMENTS_PATH + "/{id}", id)
+			.retrieve()
+			.body(RegulatoryApiRequirementResponseDto.class));
 	}
 
 	public void updateRequirement(UUID id, RegulatoryApiRequirementUpdateRequestDto request) {

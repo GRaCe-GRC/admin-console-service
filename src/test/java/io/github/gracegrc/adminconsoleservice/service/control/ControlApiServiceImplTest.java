@@ -53,6 +53,15 @@ class ControlApiServiceImplTest {
 	}
 
 	@Test
+	void findControlByIdReturnsTheControlFromTheClient() {
+		ControlApiControlResponseDto control = new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID, null, "AC-2",
+				"Account Management", null, CREATED_AT, "me");
+		given(controlApiClient.findControlById(CONTROL_ID)).willReturn(control);
+
+		assertThat(controlApiService.findControlById(CONTROL_ID)).isEqualTo(control);
+	}
+
+	@Test
 	void findAllControlsReturnsTheControlsFromTheClient() {
 		List<ControlApiControlResponseDto> controls = List.of(new ControlApiControlResponseDto(UUID.randomUUID(), null,
 				null, "AC-2", "Account Management", null, CREATED_AT, "me"));
