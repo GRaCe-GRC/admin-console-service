@@ -146,7 +146,7 @@ public class AdminConsoleServiceController {
 	@DeleteMapping("/requirements/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteRequirement(@PathVariable UUID id) {
-		regulatoryIngestionService.deleteRequirement(id);
+		mappingService.deleteRequirement(id);
 	}
 
 	@PostMapping("/control-groups")
@@ -184,7 +184,7 @@ public class AdminConsoleServiceController {
 	@DeleteMapping("/controls/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteControl(@PathVariable UUID id) {
-		controlApiService.deleteControl(id);
+		mappingService.deleteControl(id);
 	}
 
 

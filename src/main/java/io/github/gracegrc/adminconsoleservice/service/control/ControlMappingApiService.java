@@ -12,6 +12,10 @@ public interface ControlMappingApiService {
 
 	List<ControlMappingApiMappingResponseDto> findAllMappings();
 
+	List<ControlMappingApiMappingResponseDto> findMappingsByRequirementId(UUID requirementId);
+
+	List<ControlMappingApiMappingResponseDto> findMappingsByControlId(UUID controlId);
+
 	void updateMapping(UUID id, ControlMappingUpdateRequestDto request);
 
 	void deleteMapping(UUID id);

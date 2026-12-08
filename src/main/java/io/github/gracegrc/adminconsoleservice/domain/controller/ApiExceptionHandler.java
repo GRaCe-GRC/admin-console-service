@@ -1,5 +1,7 @@
 package io.github.gracegrc.adminconsoleservice.domain.controller;
 
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpHeaders;
@@ -20,6 +22,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+	@ExceptionHandler({ RequirementHasMappingsException.class, ControlHasMappingsException.class })
+	public ProblemDetail handleConflict(RuntimeException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+	}
 
 	@ExceptionHandler(RestClientResponseException.class)
 	public ResponseEntity<Object> handleIngestionServiceResponse(RestClientResponseException ex) {

@@ -74,6 +74,46 @@ class ControlMappingApiClientTest {
 	}
 
 	@Test
+	void findMappingsByRequirementIdFiltersTheListByTheRequirement() {
+		server.expect(requestTo(URL + "?requirementId=" + REQUIREMENT_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("[{\"id\":\"" + MAPPING_ID + "\",\"requirementId\":\"" + REQUIREMENT_ID
+					+ "\",\"controlId\":\"" + CONTROL_ID + "\",\"rationale\":null,"
+					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}]", MediaType.APPLICATION_JSON));
+
+		assertThat(client.findMappingsByRequirementId(REQUIREMENT_ID))
+			.containsExactly(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, null,
+					Instant.parse("2026-10-01T10:15:30Z"), "me"));
+	}
+
+	@Test
+	void findMappingsByControlIdFiltersTheListByTheControl() {
+		server.expect(requestTo(URL + "?controlId=" + CONTROL_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+		assertThat(client.findMappingsByControlId(CONTROL_ID)).isEmpty();
+	}
+
+	@Test
+	void findMappingsByRequirementIdWhenTheApiFailsThrowsItsStatus() {
+		server.expect(requestTo(URL + "?requirementId=" + REQUIREMENT_ID)).andRespond(withServerError());
+
+		assertThatThrownBy(() -> client.findMappingsByRequirementId(REQUIREMENT_ID))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The control mapping API returned 500");
+	}
+
+	@Test
+	void findMappingsByControlIdWhenTheApiIsUnreachableThrowsUnavailable() {
+		server.expect(requestTo(URL + "?controlId=" + CONTROL_ID))
+			.andRespond(withException(new ConnectException("Connection refused")));
+
+		assertThatThrownBy(() -> client.findMappingsByControlId(CONTROL_ID)).isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The control mapping API is unavailable");
+	}
+
+	@Test
 	void aClientErrorKeepsItsStatusAndBody() {
 		String problem = "{\"status\":400,\"detail\":\"Bad request\"}";
 		server.expect(requestTo(URL))

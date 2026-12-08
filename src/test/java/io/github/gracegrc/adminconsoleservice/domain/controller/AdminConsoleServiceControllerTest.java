@@ -30,6 +30,8 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
@@ -989,14 +991,14 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryIngestionService).should().deleteRequirement(REQUIREMENT_ID);
+		then(mappingService).should().deleteRequirement(REQUIREMENT_ID);
 	}
 
 	@Test
 	void deleteRequirementWithChildrenReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID
 				+ " has child requirements. Delete them first.\"}";
-		willThrow(conflict(problem)).given(regulatoryIngestionService).deleteRequirement(REQUIREMENT_ID);
+		willThrow(conflict(problem)).given(mappingService).deleteRequirement(REQUIREMENT_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -1009,7 +1011,7 @@ class AdminConsoleServiceControllerTest {
 	void deleteRequirementWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryIngestionService).deleteRequirement(REQUIREMENT_ID);
+		willThrow(notFound(problem)).given(mappingService).deleteRequirement(REQUIREMENT_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
 			.hasStatus(HttpStatus.NOT_FOUND)
@@ -1021,7 +1023,31 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteRequirementWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/requirements/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteRequirementWithMappingsReturnsConflict() {
+		willThrow(new RequirementHasMappingsException(REQUIREMENT_ID)).given(mappingService)
+			.deleteRequirement(REQUIREMENT_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID
+					+ " has mappings. Remove them first.\"}");
+	}
+
+	@Test
+	void deleteRequirementWhenTheControlMappingApiFailsReturnsBadGateway() {
+		willThrow(new RestClientException("The control mapping API is unavailable")).given(mappingService)
+			.deleteRequirement(REQUIREMENT_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/requirements/{id}", REQUIREMENT_ID))
+			.hasStatus(HttpStatus.BAD_GATEWAY)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The control mapping API is unavailable\"}");
 	}
 
 	@Test
@@ -1293,14 +1319,14 @@ class AdminConsoleServiceControllerTest {
 		assertThat(mvc.delete().uri("/api/dashboard/controls/{id}", CONTROL_ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlApiService).should().deleteControl(CONTROL_ID);
+		then(mappingService).should().deleteControl(CONTROL_ID);
 	}
 
 	@Test
 	void deleteControlWithEnhancementsReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Control " + CONTROL_ID
 				+ " still has enhancements\"}";
-		willThrow(conflict(problem)).given(controlApiService).deleteControl(CONTROL_ID);
+		willThrow(conflict(problem)).given(mappingService).deleteControl(CONTROL_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/controls/{id}", CONTROL_ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -1312,7 +1338,7 @@ class AdminConsoleServiceControllerTest {
 	void deleteControlWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control " + CONTROL_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(controlApiService).deleteControl(CONTROL_ID);
+		willThrow(notFound(problem)).given(mappingService).deleteControl(CONTROL_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/controls/{id}", CONTROL_ID)).hasStatus(HttpStatus.NOT_FOUND)
 			.bodyText()
@@ -1322,7 +1348,28 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteControlWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/controls/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteControlWithMappingsReturnsConflict() {
+		willThrow(new ControlHasMappingsException(CONTROL_ID)).given(mappingService).deleteControl(CONTROL_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/controls/{id}", CONTROL_ID)).hasStatus(HttpStatus.CONFLICT)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Control " + CONTROL_ID
+					+ " has mappings. Remove them first.\"}");
+	}
+
+	@Test
+	void deleteControlWhenTheControlMappingApiFailsReturnsBadGateway() {
+		willThrow(new RestClientException("The control mapping API returned 500")).given(mappingService)
+			.deleteControl(CONTROL_ID);
+
+		assertThat(mvc.delete().uri("/api/dashboard/controls/{id}", CONTROL_ID)).hasStatus(HttpStatus.BAD_GATEWAY)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The control mapping API returned 500\"}");
 	}
 
 	@Test

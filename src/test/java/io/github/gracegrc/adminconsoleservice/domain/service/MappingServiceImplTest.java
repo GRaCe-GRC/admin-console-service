@@ -4,12 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -40,8 +47,15 @@ class MappingServiceImplTest {
 	private static final ControlMappingRequestDto REQUEST = new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID,
 			"Covers it");
 
+	private static final List<ControlMappingApiMappingResponseDto> MAPPINGS = List
+		.of(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, "Covers it",
+				Instant.parse("2026-10-01T10:15:30Z"), "admin-console"));
+
 	@Mock
 	private RegulatoryApiService regulatoryApiService;
+
+	@Mock
+	private RegulatoryIngestionService regulatoryIngestionService;
 
 	@Mock
 	private ControlApiService controlApiService;
@@ -56,8 +70,8 @@ class MappingServiceImplTest {
 	@BeforeEach
 	void createService() {
 		executor = Executors.newVirtualThreadPerTaskExecutor();
-		mappingService = new MappingServiceImpl(regulatoryApiService, controlApiService, controlMappingApiService,
-				executor);
+		mappingService = new MappingServiceImpl(regulatoryApiService, regulatoryIngestionService, controlApiService,
+				controlMappingApiService, executor);
 	}
 
 	@AfterEach
@@ -118,6 +132,73 @@ class MappingServiceImplTest {
 			.cause()
 			.isSameAs(unavailable);
 		then(controlMappingApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteRequirementWithoutMappingsDeletesItThroughTheIngestionService() {
+		given(controlMappingApiService.findMappingsByRequirementId(REQUIREMENT_ID)).willReturn(List.of());
+
+		mappingService.deleteRequirement(REQUIREMENT_ID);
+
+		then(regulatoryIngestionService).should().deleteRequirement(REQUIREMENT_ID);
+	}
+
+	@Test
+	void deleteRequirementWithMappingsThrowsHasMappingsAndDeletesNothing() {
+		given(controlMappingApiService.findMappingsByRequirementId(REQUIREMENT_ID)).willReturn(MAPPINGS);
+
+		assertThatThrownBy(() -> mappingService.deleteRequirement(REQUIREMENT_ID))
+			.isInstanceOf(RequirementHasMappingsException.class)
+			.hasMessage("Requirement " + REQUIREMENT_ID + " has mappings. Remove them first.");
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(controlApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteRequirementWhenTheMappingLookupFailsThrowsItAndDeletesNothing() {
+		RestClientException unavailable = new RestClientException("The control mapping API is unavailable");
+		given(controlMappingApiService.findMappingsByRequirementId(REQUIREMENT_ID)).willThrow(unavailable);
+
+		assertThatThrownBy(() -> mappingService.deleteRequirement(REQUIREMENT_ID)).isSameAs(unavailable);
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteControlWithoutMappingsDeletesItThroughTheControlApi() {
+		given(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).willReturn(List.of());
+
+		mappingService.deleteControl(CONTROL_ID);
+
+		then(controlApiService).should().deleteControl(CONTROL_ID);
+	}
+
+	@Test
+	void deleteControlWithMappingsThrowsHasMappingsAndDeletesNothing() {
+		given(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).willReturn(MAPPINGS);
+
+		assertThatThrownBy(() -> mappingService.deleteControl(CONTROL_ID))
+			.isInstanceOf(ControlHasMappingsException.class)
+			.hasMessage("Control " + CONTROL_ID + " has mappings. Remove them first.");
+		then(controlApiService).shouldHaveNoInteractions();
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteControlWhenTheMappingLookupFailsThrowsItAndDeletesNothing() {
+		RestClientException unavailable = new RestClientException("The control mapping API returned 500");
+		given(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).willThrow(unavailable);
+
+		assertThatThrownBy(() -> mappingService.deleteControl(CONTROL_ID)).isSameAs(unavailable);
+		then(controlApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void deleteControlWithAnUnknownIdThrowsTheNotFound() {
+		HttpClientErrorException notFound = notFound("Control " + CONTROL_ID + " not found");
+		given(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).willReturn(List.of());
+		willThrow(notFound).given(controlApiService).deleteControl(CONTROL_ID);
+
+		assertThatThrownBy(() -> mappingService.deleteControl(CONTROL_ID)).isSameAs(notFound);
 	}
 
 	private static Object awaitTheOther(CountDownLatch bothStarted, Set<Thread> threads) throws InterruptedException {

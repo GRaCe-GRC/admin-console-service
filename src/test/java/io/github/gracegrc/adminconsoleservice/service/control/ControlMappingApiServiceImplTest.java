@@ -54,6 +54,24 @@ class ControlMappingApiServiceImplTest {
 	}
 
 	@Test
+	void findMappingsByRequirementIdReturnsTheRequirementsMappingsFromTheClient() {
+		List<ControlMappingApiMappingResponseDto> mappings = List.of(new ControlMappingApiMappingResponseDto(MAPPING_ID,
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me"));
+		given(controlMappingApiClient.findMappingsByRequirementId(REQUIREMENT_ID)).willReturn(mappings);
+
+		assertThat(controlMappingApiService.findMappingsByRequirementId(REQUIREMENT_ID)).isEqualTo(mappings);
+	}
+
+	@Test
+	void findMappingsByControlIdReturnsTheControlsMappingsFromTheClient() {
+		List<ControlMappingApiMappingResponseDto> mappings = List.of(new ControlMappingApiMappingResponseDto(MAPPING_ID,
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me"));
+		given(controlMappingApiClient.findMappingsByControlId(CONTROL_ID)).willReturn(mappings);
+
+		assertThat(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).isEqualTo(mappings);
+	}
+
+	@Test
 	void updateMappingSendsTheRationale() {
 		controlMappingApiService.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto("Now covers it"));
 

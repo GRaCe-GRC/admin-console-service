@@ -44,6 +44,14 @@ public class ControlMappingApiClient {
 			}));
 	}
 
+	public List<ControlMappingApiMappingResponseDto> findMappingsByRequirementId(UUID requirementId) {
+		return findMappingsBy("requirementId", requirementId);
+	}
+
+	public List<ControlMappingApiMappingResponseDto> findMappingsByControlId(UUID controlId) {
+		return findMappingsBy("controlId", controlId);
+	}
+
 	public void updateMapping(UUID id, ControlMappingApiMappingUpdateRequestDto request) {
 		call(() -> controlMappingApiRestClient.put()
 			.uri(CONTROL_MAPPINGS_PATH + "/{id}", id)
@@ -57,6 +65,14 @@ public class ControlMappingApiClient {
 			.uri(CONTROL_MAPPINGS_PATH + "/{id}", id)
 			.retrieve()
 			.toBodilessEntity());
+	}
+
+	private List<ControlMappingApiMappingResponseDto> findMappingsBy(String filter, UUID id) {
+		return call(() -> controlMappingApiRestClient.get()
+			.uri(uriBuilder -> uriBuilder.path(CONTROL_MAPPINGS_PATH).queryParam(filter, id).build())
+			.retrieve()
+			.body(new ParameterizedTypeReference<List<ControlMappingApiMappingResponseDto>>() {
+			}));
 	}
 
 	private static <T> T call(Supplier<T> request) {

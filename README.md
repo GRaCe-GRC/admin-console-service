@@ -92,6 +92,20 @@ parallel, in `domain/service/MappingService`. When either one is unknown, its `4
 unchanged (it names the requirement or the control) and no mapping is created; when a lookup fails
 the response is `502`. `409` means the requirement is already mapped to the control.
 
+Deleting a requirement or a control that still has mappings is refused, like deleting a parent that
+still has children, so that no mapping is left behind. Before a `DELETE`, `domain/service/MappingService`
+asks the Control Mapping API for that entity's mappings (`GET /api/v1/control-mappings?requirementId=<id>`
+or `?controlId=<id>`). When there is at least one, the response is `409` and nothing is deleted:
+
+| Delete | `409` detail |
+|---|---|
+| `DELETE /api/dashboard/requirements/{id}` | `Requirement {id} has mappings. Remove them first.` |
+| `DELETE /api/dashboard/controls/{id}` | `Control {id} has mappings. Remove them first.` |
+
+Otherwise the requirement is deleted through the ingestion service and the control through the
+Control API, and their `404` and `409` answers are returned unchanged. When the Control Mapping API
+fails or cannot be reached, the response is `502` and nothing is deleted.
+
 `GET /api/dashboard` reads seven unfiltered lists in parallel (on virtual threads): authorities,
 frameworks, files and requirements from the ingestion service, control groups and controls from the
 Control API, and control mappings from the Control Mapping API, in

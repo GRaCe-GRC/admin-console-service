@@ -32,6 +32,16 @@ public class ControlMappingApiServiceImpl implements ControlMappingApiService {
 	}
 
 	@Override
+	public List<ControlMappingApiMappingResponseDto> findMappingsByRequirementId(UUID requirementId) {
+		return controlMappingApiClient.findMappingsByRequirementId(requirementId);
+	}
+
+	@Override
+	public List<ControlMappingApiMappingResponseDto> findMappingsByControlId(UUID controlId) {
+		return controlMappingApiClient.findMappingsByControlId(controlId);
+	}
+
+	@Override
 	public void updateMapping(UUID id, ControlMappingUpdateRequestDto request) {
 		controlMappingApiClient.updateMapping(id, ControlMappingMapper.toControlMappingApiUpdateRequest(request));
 	}
