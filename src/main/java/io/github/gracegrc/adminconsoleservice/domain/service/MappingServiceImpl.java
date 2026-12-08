@@ -1,9 +1,12 @@
 package io.github.gracegrc.adminconsoleservice.domain.service;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
+import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -14,15 +17,19 @@ public class MappingServiceImpl implements MappingService {
 
 	private final RegulatoryApiService regulatoryApiService;
 
+	private final RegulatoryIngestionService regulatoryIngestionService;
+
 	private final ControlApiService controlApiService;
 
 	private final ControlMappingApiService controlMappingApiService;
 
 	private final Executor dashboardExecutor;
 
-	public MappingServiceImpl(RegulatoryApiService regulatoryApiService, ControlApiService controlApiService,
+	public MappingServiceImpl(RegulatoryApiService regulatoryApiService,
+			RegulatoryIngestionService regulatoryIngestionService, ControlApiService controlApiService,
 			ControlMappingApiService controlMappingApiService, Executor dashboardExecutor) {
 		this.regulatoryApiService = regulatoryApiService;
+		this.regulatoryIngestionService = regulatoryIngestionService;
 		this.controlApiService = controlApiService;
 		this.controlMappingApiService = controlMappingApiService;
 		this.dashboardExecutor = dashboardExecutor;
@@ -37,6 +44,22 @@ public class MappingServiceImpl implements MappingService {
 		requirement.join();
 		control.join();
 		return controlMappingApiService.createMapping(request);
+	}
+
+	@Override
+	public void deleteRequirement(UUID id) {
+		if (!controlMappingApiService.findMappingsByRequirementId(id).isEmpty()) {
+			throw new RequirementHasMappingsException(id);
+		}
+		regulatoryIngestionService.deleteRequirement(id);
+	}
+
+	@Override
+	public void deleteControl(UUID id) {
+		if (!controlMappingApiService.findMappingsByControlId(id).isEmpty()) {
+			throw new ControlHasMappingsException(id);
+		}
+		controlApiService.deleteControl(id);
 	}
 
 }

@@ -7,4 +7,8 @@ public interface MappingService {
 
 	UUID createMapping(ControlMappingRequestDto request);
 
+	void deleteRequirement(UUID id);
+
+	void deleteControl(UUID id);
+
 }
