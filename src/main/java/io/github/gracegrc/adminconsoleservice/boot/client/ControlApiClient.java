@@ -46,6 +46,13 @@ public class ControlApiClient {
 			}));
 	}
 
+	public ControlApiControlResponseDto findControlById(UUID id) {
+		return call(() -> controlApiRestClient.get()
+			.uri(CONTROLS_PATH + "/{id}", id)
+			.retrieve()
+			.body(ControlApiControlResponseDto.class));
+	}
+
 	public UUID createControlGroup(ControlApiControlGroupRequestDto request) {
 		return idFrom(create(CONTROL_GROUPS_PATH, request), "control group");
 	}

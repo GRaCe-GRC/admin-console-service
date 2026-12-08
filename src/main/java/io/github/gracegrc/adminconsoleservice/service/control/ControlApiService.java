@@ -15,6 +15,8 @@ public interface ControlApiService {
 
 	List<ControlApiControlResponseDto> findAllControls();
 
+	ControlApiControlResponseDto findControlById(UUID id);
+
 	UUID createControlGroup(ControlGroupRequestDto request);
 
 	void updateControlGroup(UUID id, ControlGroupUpdateRequestDto request);

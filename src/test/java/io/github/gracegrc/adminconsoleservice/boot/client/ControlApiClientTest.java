@@ -96,6 +96,41 @@ class ControlApiClientTest {
 	}
 
 	@Test
+	void findControlByIdReturnsTheControl() {
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("{\"id\":\"" + CONTROL_ID + "\",\"groupId\":\"" + GROUP_ID + "\","
+					+ "\"parentControlId\":null,\"controlRef\":\"AC-2\",\"title\":\"Account Management\","
+					+ "\"statement\":null,\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findControlById(CONTROL_ID)).isEqualTo(new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID,
+				null, "AC-2", "Account Management", null, CREATED_AT, "me"));
+	}
+
+	@Test
+	void findControlByIdForAnUnknownIdKeepsTheNotFound() {
+		String problem = "{\"status\":404,\"detail\":\"Control " + CONTROL_ID + " not found\"}";
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.findControlById(CONTROL_ID))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void findControlByIdWhenTheApiFailsIsThrownAsAnInvalidResponseOfTheControlApi() {
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID)).andRespond(withServerError());
+
+		assertThatThrownBy(() -> client.findControlById(CONTROL_ID)).isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The control API returned 500");
+	}
+
+	@Test
 	void aClientErrorKeepsItsStatusAndBody() {
 		String problem = "{\"status\":404,\"detail\":\"Not found\"}";
 		server.expect(requestTo("http://control.test/api/v1/controls"))

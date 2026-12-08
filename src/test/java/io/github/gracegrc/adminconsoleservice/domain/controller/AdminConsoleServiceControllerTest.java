@@ -31,6 +31,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
+import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
@@ -154,6 +155,9 @@ class AdminConsoleServiceControllerTest {
 
 	@MockitoBean
 	private ControlApiService controlApiService;
+
+	@MockitoBean
+	private MappingService mappingService;
 
 	@Test
 	void getDashboardReturnsTheWholeDashboard() {
@@ -1323,7 +1327,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postMappingCreatesItAndReturnsItsLocation() {
-		given(controlMappingApiService.createMapping(MAPPING_REQUEST)).willReturn(MAPPING_ID);
+		given(mappingService.createMapping(MAPPING_REQUEST)).willReturn(MAPPING_ID);
 
 		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
 			.hasStatus(HttpStatus.CREATED)
@@ -1334,7 +1338,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postMappingWithoutARationaleCreatesIt() {
-		given(controlMappingApiService.createMapping(new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, null)))
+		given(mappingService.createMapping(new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, null)))
 			.willReturn(MAPPING_ID);
 
 		assertThat(mvc.post()
@@ -1352,7 +1356,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"requirementId\":\"must not be null\","
 					+ "\"controlId\":\"must not be null\"}}");
-		then(controlMappingApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -1362,14 +1366,14 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"requirementId\":\"not-a-uuid\",\"controlId\":\"" + CONTROL_ID + "\"}"))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlMappingApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postMappingForAnExistingPairReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID
 				+ " is already mapped to control " + CONTROL_ID + "\"}";
-		given(controlMappingApiService.createMapping(MAPPING_REQUEST)).willThrow(conflict(problem));
+		given(mappingService.createMapping(MAPPING_REQUEST)).willThrow(conflict(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -1380,13 +1384,50 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postMappingWhenTheControlMappingApiFailsReturnsBadGateway() {
-		given(controlMappingApiService.createMapping(MAPPING_REQUEST))
+		given(mappingService.createMapping(MAPPING_REQUEST))
 			.willThrow(new RestClientException("The control mapping API returned 500"));
 
 		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
 			.hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The control mapping API returned 500\"}");
+	}
+
+	@Test
+	void postMappingForAnUnknownRequirementReturnsTheNotFoundUnchanged() {
+		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID
+				+ " not found\"}";
+		given(mappingService.createMapping(MAPPING_REQUEST)).willThrow(new CompletionException(notFound(problem)));
+
+		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void postMappingForAnUnknownControlReturnsTheNotFoundUnchanged() {
+		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control " + CONTROL_ID
+				+ " not found\"}";
+		given(mappingService.createMapping(MAPPING_REQUEST)).willThrow(new CompletionException(notFound(problem)));
+
+		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyText()
+			.isEqualTo(problem);
+	}
+
+	@Test
+	void postMappingWhenALookupFailsReturnsBadGateway() {
+		given(mappingService.createMapping(MAPPING_REQUEST))
+			.willThrow(new CompletionException(new RestClientException("The control API is unavailable")));
+
+		assertThat(mvc.post().uri("/api/dashboard/mappings").contentType(MediaType.APPLICATION_JSON).content(MAPPING_BODY))
+			.hasStatus(HttpStatus.BAD_GATEWAY)
+			.bodyJson()
+			.isLenientlyEqualTo("{\"status\":502,\"detail\":\"The control API is unavailable\"}");
 	}
 
 	@Test

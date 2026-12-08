@@ -35,6 +35,11 @@ public class ControlApiServiceImpl implements ControlApiService {
 	}
 
 	@Override
+	public ControlApiControlResponseDto findControlById(UUID id) {
+		return controlApiClient.findControlById(id);
+	}
+
+	@Override
 	public UUID createControlGroup(ControlGroupRequestDto request) {
 		return controlApiClient.createControlGroup(ControlGroupMapper.toControlApiRequest(request, CREATED_BY));
 	}

@@ -4,6 +4,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import java.util.UUID;
 
 public interface RegulatoryApiService {
@@ -13,6 +14,8 @@ public interface RegulatoryApiService {
 	void updateFramework(UUID id, RegulatoryFrameworkUpdateRequestDto request);
 
 	void updateFile(UUID id, RegulatoryFileUpdateRequestDto request);
+
+	RegulatoryApiRequirementResponseDto findRequirementById(UUID id);
 
 	void updateRequirement(UUID id, RegulatoryRequirementUpdateRequestDto request);
 
