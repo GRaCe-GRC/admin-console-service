@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryIngestionServiceClient;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
@@ -12,12 +13,14 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +30,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockMultipartFile;
 
 @ExtendWith(MockitoExtension.class)
 class RegulatoryIngestionServiceImplTest {
@@ -101,7 +106,8 @@ class RegulatoryIngestionServiceImplTest {
 	@Test
 	void findAllFilesReturnsTheFilesFromTheClient() {
 		List<RegulatoryIngestionFileResponseDto> files = List.of(new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
-				ID, "DORA", null, null, null, CREATED_AT, "admin-console"));
+				ID, "DORA", null, null, null, IngestionStatus.AWAITING_CONTENT, null, null, null, null, CREATED_AT,
+				"admin-console"));
 		given(regulatoryIngestionServiceClient.findAllFiles()).willReturn(files);
 
 		assertThat(regulatoryIngestionService.findAllFiles()).isEqualTo(files);
@@ -125,6 +131,24 @@ class RegulatoryIngestionServiceImplTest {
 		regulatoryIngestionService.deleteFile(ID);
 
 		then(regulatoryIngestionServiceClient).should().deleteFile(ID);
+	}
+
+	@Test
+	void storeFileContentSendsTheFileWithStoredByAdminConsole() {
+		MockMultipartFile file = new MockMultipartFile("file", "dora.pdf", "application/pdf", new byte[] { 1 });
+
+		regulatoryIngestionService.storeFileContent(ID, file);
+
+		then(regulatoryIngestionServiceClient).should().storeFileContent(ID, file, "admin-console");
+	}
+
+	@Test
+	void findFileContentReturnsTheContentFromTheClient() {
+		RegulatoryIngestionFileContentResponseDto content = new RegulatoryIngestionFileContentResponseDto(
+				new ByteArrayInputStream(new byte[] { 1 }), new HttpHeaders());
+		given(regulatoryIngestionServiceClient.findFileContent(ID)).willReturn(content);
+
+		assertThat(regulatoryIngestionService.findFileContent(ID)).isSameAs(content);
 	}
 
 	@Test

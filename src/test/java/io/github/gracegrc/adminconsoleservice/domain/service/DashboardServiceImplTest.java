@@ -8,6 +8,7 @@ import io.github.gracegrc.adminconsoleservice.domain.mapper.DashboardMapper;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardControl;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardControlGroup;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
@@ -42,6 +43,8 @@ import org.springframework.web.client.RestClientException;
 class DashboardServiceImplTest {
 
 	private static final Instant CREATED_AT = Instant.parse("2026-10-01T10:15:30Z");
+
+	private static final Instant STORED_AT = Instant.parse("2026-10-02T08:00:00Z");
 
 	private static final RegulatoryAuthorityResponseDto EBA = authority("EBA");
 
@@ -229,7 +232,7 @@ class DashboardServiceImplTest {
 			String title, String publicationDate) {
 		return new RegulatoryIngestionFileResponseDto(UUID.randomUUID(), framework.id(), title,
 				"https://example.org/" + title, "v1", publicationDate == null ? null : LocalDate.parse(publicationDate),
-				CREATED_AT, "admin-console");
+				IngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
 	}
 
 	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,

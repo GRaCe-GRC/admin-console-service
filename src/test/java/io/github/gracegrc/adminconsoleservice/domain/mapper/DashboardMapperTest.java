@@ -13,6 +13,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedCo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.Test;
 class DashboardMapperTest {
 
 	private static final Instant CREATED_AT = Instant.parse("2026-10-01T10:15:30Z");
+
+	private static final Instant STORED_AT = Instant.parse("2026-10-02T08:00:00Z");
 
 	private static final RegulatoryAuthorityResponseDto EBA = authority("EBA");
 
@@ -186,7 +189,8 @@ class DashboardMapperTest {
 			.comparingOnlyFields("id", "name", "shortName", "citation", "enabled", "createdAt", "createdBy")
 			.isEqualTo(DORA);
 		assertThat(doraFile(dashboard, DORA_TEXT)).usingRecursiveComparison()
-			.comparingOnlyFields("id", "title", "sourceUrl", "versionLabel", "publicationDate", "createdAt", "createdBy")
+			.comparingOnlyFields("id", "title", "sourceUrl", "versionLabel", "publicationDate", "ingestionStatus",
+					"contentType", "sizeBytes", "originalFileName", "storedAt", "createdAt", "createdBy")
 			.isEqualTo(DORA_TEXT);
 		assertThat(doraFile(dashboard, DORA_TEXT).requirements().getFirst()).usingRecursiveComparison()
 			.comparingOnlyFields("id", "provisionRef", "heading", "text", "createdAt", "createdBy")
@@ -197,6 +201,25 @@ class DashboardMapperTest {
 		assertThat(dashboard.controlGroups().getFirst().controls().getFirst()).usingRecursiveComparison()
 			.comparingOnlyFields("id", "controlRef", "title", "statement", "createdAt", "createdBy")
 			.isEqualTo(AC_2);
+	}
+
+	@Test
+	void toResponseDtoShowsAFileWithoutContentAndAnUnknownStatusAsTheyAre() {
+		RegulatoryIngestionFileResponseDto awaiting = new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
+				DORA.id(), "Awaiting", null, null, LocalDate.parse("2025-01-01"), IngestionStatus.AWAITING_CONTENT, null,
+				null, null, null, CREATED_AT, "admin-console");
+		RegulatoryIngestionFileResponseDto unknown = new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
+				DORA.id(), "Unknown", null, null, LocalDate.parse("2025-02-01"), IngestionStatus.UNKNOWN,
+				"application/pdf", 2048L, "unknown.pdf", STORED_AT, CREATED_AT, "admin-console");
+
+		DashboardResponseDto dashboard = DashboardMapper.toResponseDto(List.of(EBA), List.of(DORA),
+				List.of(awaiting, unknown), List.of(), List.of(), List.of(), List.of());
+
+		assertThat(framework(dashboard, DORA).files())
+			.extracting(DashboardFile::title, DashboardFile::ingestionStatus, DashboardFile::contentType,
+					DashboardFile::sizeBytes, DashboardFile::originalFileName, DashboardFile::storedAt)
+			.containsExactly(tuple("Awaiting", IngestionStatus.AWAITING_CONTENT, null, null, null, null),
+					tuple("Unknown", IngestionStatus.UNKNOWN, "application/pdf", 2048L, "unknown.pdf", STORED_AT));
 	}
 
 	@Test
@@ -285,7 +308,7 @@ class DashboardMapperTest {
 			String title, String publicationDate) {
 		return new RegulatoryIngestionFileResponseDto(UUID.randomUUID(), framework.id(), title,
 				"https://example.org/" + title, "v1", publicationDate == null ? null : LocalDate.parse(publicationDate),
-				CREATED_AT, "admin-console");
+				IngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
 	}
 
 	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,

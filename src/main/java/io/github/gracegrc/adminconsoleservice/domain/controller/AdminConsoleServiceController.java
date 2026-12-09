@@ -9,6 +9,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlUpdateRequ
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileContentRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
@@ -19,15 +20,19 @@ import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -127,6 +132,18 @@ public class AdminConsoleServiceController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteFile(@PathVariable UUID id) {
 		regulatoryIngestionService.deleteFile(id);
+	}
+
+	@PostMapping(path = "/files/{id}/content", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void storeFileContent(@PathVariable UUID id, @Valid @ModelAttribute RegulatoryFileContentRequestDto request) {
+		regulatoryIngestionService.storeFileContent(id, request.file());
+	}
+
+	@GetMapping("/files/{id}/content")
+	public ResponseEntity<InputStreamResource> retrieveFileContent(@PathVariable UUID id) {
+		RegulatoryIngestionFileContentResponseDto content = regulatoryIngestionService.findFileContent(id);
+		return ResponseEntity.ok().headers(content.headers()).body(new InputStreamResource(content.content()));
 	}
 
 	@PostMapping("/requirements")

@@ -5,11 +5,13 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface RegulatoryIngestionService {
 
@@ -30,6 +32,10 @@ public interface RegulatoryIngestionService {
 	List<RegulatoryIngestionFileResponseDto> findAllFiles();
 
 	void deleteFile(UUID id);
+
+	void storeFileContent(UUID id, MultipartFile file);
+
+	RegulatoryIngestionFileContentResponseDto findFileContent(UUID id);
 
 	UUID createRequirement(RegulatoryRequirementRequestDto request);
 
