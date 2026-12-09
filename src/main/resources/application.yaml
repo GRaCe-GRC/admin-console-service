@@ -1,6 +1,14 @@
 spring:
   application:
     name: admin-console-service
+  servlet:
+    multipart:
+      max-file-size: ${admin-console.max-file-size}
+      max-request-size: ${admin-console.max-request-size}
+
+admin-console:
+  max-file-size: ${ADMIN_CONSOLE_MAX_FILE_SIZE:50MB}
+  max-request-size: ${ADMIN_CONSOLE_MAX_REQUEST_SIZE:51MB}
 
 regulatory-ingestion-service:
   base-url: ${REGULATORY_INGESTION_SERVICE_URL:http://localhost:8081}

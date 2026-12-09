@@ -231,7 +231,7 @@ class RegulatoryIngestionServiceClientTest {
 
 		assertThat(client.findAllFiles()).containsExactly(new RegulatoryIngestionFileResponseDto(
 				FILE_ID, FRAMEWORK_ID, "DORA", "https://eur-lex.europa.eu/eli/reg/2022/2554/oj", "OJ L 333",
-				LocalDate.parse("2022-12-27"), CREATED_AT, "admin-console"));
+				LocalDate.parse("2022-12-27"), null, null, null, null, null, CREATED_AT, "admin-console"));
 	}
 
 	@Test

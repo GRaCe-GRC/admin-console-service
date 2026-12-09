@@ -22,6 +22,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedCo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
@@ -180,7 +181,8 @@ class AdminConsoleServiceControllerTest {
 						List.of(new DashboardFramework(frameworkId, "DORA", "DORA", null, true, createdAt,
 								"admin-console", new DashboardCoverage(1, 1),
 								List.of(new DashboardFile(fileId, "DORA text", null, null,
-										LocalDate.parse("2022-12-27"), createdAt, "admin-console",
+										LocalDate.parse("2022-12-27"), IngestionStatus.STORED, "application/pdf",
+										1024L, "dora.pdf", createdAt, createdAt, "admin-console",
 										new DashboardCoverage(1, 1),
 										List.of(new DashboardRequirement(requirementId, "Art. 5", "Governance",
 												null, createdAt, "admin-console",
@@ -195,7 +197,9 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"authorities\":[{\"id\":\"" + ID + "\",\"name\":\"EBA\",\"frameworks\":[{"
 					+ "\"id\":\"" + frameworkId + "\",\"coverage\":{\"mapped\":1,\"total\":1},\"files\":[{"
-					+ "\"id\":\"" + fileId + "\",\"publicationDate\":\"2022-12-27\",\"coverage\":{\"mapped\":1,\"total\":1},"
+					+ "\"id\":\"" + fileId + "\",\"publicationDate\":\"2022-12-27\",\"ingestionStatus\":\"STORED\","
+					+ "\"contentType\":\"application/pdf\",\"sizeBytes\":1024,\"originalFileName\":\"dora.pdf\","
+					+ "\"storedAt\":\"2026-10-01T10:15:30Z\",\"coverage\":{\"mapped\":1,\"total\":1},"
 					+ "\"requirements\":[{\"id\":\"" + requirementId + "\",\"provisionRef\":\"Art. 5\","
 					+ "\"mappedControls\":[{\"mappingId\":\"" + mappingId + "\",\"controlId\":\"" + controlId + "\","
 					+ "\"controlRef\":\"AC-2\",\"title\":\"Account Management\",\"rationale\":\"Covers it\"}],"

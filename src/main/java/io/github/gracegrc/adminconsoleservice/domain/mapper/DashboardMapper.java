@@ -227,6 +227,7 @@ public final class DashboardMapper {
 	private static DashboardFile toFile(RegulatoryIngestionFileResponseDto file,
 			Map<UUID, List<DashboardRequirement>> requirementTreesByFile, Map<UUID, DashboardCoverage> coverageByFile) {
 		return new DashboardFile(file.id(), file.title(), file.sourceUrl(), file.versionLabel(), file.publicationDate(),
+				file.ingestionStatus(), file.contentType(), file.sizeBytes(), file.originalFileName(), file.storedAt(),
 				file.createdAt(), file.createdBy(), coverageByFile.getOrDefault(file.id(), new DashboardCoverage(0, 0)),
 				children(requirementTreesByFile, file.id()));
 	}

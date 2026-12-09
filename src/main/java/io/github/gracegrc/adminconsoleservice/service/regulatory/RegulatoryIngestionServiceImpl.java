@@ -10,17 +10,21 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthori
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionService {
 
 	static final String CREATED_BY = "admin-console";
+
+	static final String STORED_BY = "admin-console";
 
 	private final RegulatoryIngestionServiceClient regulatoryIngestionServiceClient;
 
@@ -76,6 +80,16 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	@Override
 	public void deleteFile(UUID id) {
 		regulatoryIngestionServiceClient.deleteFile(id);
+	}
+
+	@Override
+	public void storeFileContent(UUID id, MultipartFile file) {
+		regulatoryIngestionServiceClient.storeFileContent(id, file, STORED_BY);
+	}
+
+	@Override
+	public RegulatoryIngestionFileContentResponseDto findFileContent(UUID id) {
+		return regulatoryIngestionServiceClient.findFileContent(id);
 	}
 
 	@Override

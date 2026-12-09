@@ -27,6 +27,8 @@ SERVER_PORT=8082 ./mvnw spring-boot:run
 | `REGULATORY_API_URL` | `http://localhost:8080` | Base URL of the Regulatory API |
 | `CONTROL_API_URL` | `http://localhost:8083` | Base URL of the Control API |
 | `CONTROL_MAPPING_API_URL` | `http://localhost:8084` | Base URL of the Control Mapping API |
+| `ADMIN_CONSOLE_MAX_FILE_SIZE` | `50MB` | Largest file accepted by `POST /api/dashboard/files/{id}/content` |
+| `ADMIN_CONSOLE_MAX_REQUEST_SIZE` | `51MB` | Largest multipart request (the file plus the multipart framing) |
 
 | Endpoint | Description |
 |---|---|
@@ -50,6 +52,8 @@ Endpoints are shaped around the admin console screens, not the domain.
 | `POST /api/dashboard/files` | `frameworkId`, `title`, `sourceUrl`, `versionLabel`, `publicationDate` | `201`, empty body, `Location` header (`/api/dashboard/files/{id}`) |
 | `PUT /api/dashboard/files/{id}` | `title`, `sourceUrl`, `versionLabel`, `publicationDate` | `204`, empty body |
 | `DELETE /api/dashboard/files/{id}` | | `204`, empty body |
+| `POST /api/dashboard/files/{id}/content` | `multipart/form-data`, one part `file` (the PDF) | `204`, empty body |
+| `GET /api/dashboard/files/{id}/content` | | `200` with the PDF |
 | `POST /api/dashboard/requirements` | `fileId`, `parentRequirementId` (optional), `provisionRef`, `heading` (optional), `text` (optional) | `201`, empty body, `Location` header (`/api/dashboard/requirements/{id}`) |
 | `PUT /api/dashboard/requirements/{id}` | `provisionRef`, `heading` (optional), `text` (optional) | `204`, empty body |
 | `DELETE /api/dashboard/requirements/{id}` | | `204`, empty body |
@@ -68,6 +72,31 @@ Creates and deletes go through the ingestion service; edits (`PUT`) go to the Re
 directly. A `PUT` replaces every editable field: an optional field left out of the body (for
 example a framework's `citation` or a file's `sourceUrl`) is cleared; `enabled` is required. `publicationDate` is a date (`YYYY-MM-DD`). Deleting a file that
 still has requirements returns the ingestion service's `409`.
+
+### A file's original
+`POST /api/dashboard/files/{id}/content` passes the `file` part to the ingestion service's
+`POST /api/v1/files/{id}/content` as a stream (Spring buffers the upload to disk, not in memory),
+with its file name and content type, and adds the part `storedBy = admin-console`. This service does
+not check the PDF itself: the ingestion service does. Its `201` (stored) and `204` (the same content
+was already stored) both return `204` here; the UI reloads `GET /api/dashboard`. The ingestion
+service's `4xx` problem details are returned unchanged:
+
+| Status | When |
+|---|---|
+| `400` | No `file` part (checked here, `errors.file`), or an empty file |
+| `404` | Unknown file; on `GET`, a file without content (`File {id} has no content.`) |
+| `409` | The file already has other content (`File {id} already has content. Create a new file for a new version.`) |
+| `413` | The file is larger than `ADMIN_CONSOLE_MAX_FILE_SIZE` (checked here: `The file is larger than 50 MB.`) or than the ingestion service's limit |
+| `415` | Not `application/pdf`, or the bytes do not start with `%PDF-` (`Only PDF files are accepted.`) |
+| `502` | The ingestion service fails or cannot be reached |
+
+Keep these limits at or below the ingestion service's `INGESTION_MAX_FILE_SIZE` and
+`INGESTION_MAX_REQUEST_SIZE` (both default to the same values): when the ingestion service refuses a
+streamed upload part way, it closes the connection and the response here is `502`, not its `413`.
+
+`GET /api/dashboard/files/{id}/content` streams the PDF from the ingestion service and copies its
+`Content-Type`, `Content-Length`, `ETag` (the SHA-256) and `Content-Disposition` (attachment with
+the original file name) headers.
 
 A requirement belongs to a file and, optionally, to a parent requirement of the same file. Its
 `PUT` replaces `provisionRef`, `heading` and `text` (a `heading` or `text` left out is cleared);
@@ -114,7 +143,8 @@ Control API, and control mappings from the Control Mapping API, in
 ```text
 { authorities: [ { id, name, jurisdiction, enabled, createdAt, createdBy,
     frameworks: [ { id, name, shortName, citation, enabled, createdAt, createdBy, coverage,
-      files: [ { id, title, sourceUrl, versionLabel, publicationDate, createdAt, createdBy, coverage,
+      files: [ { id, title, sourceUrl, versionLabel, publicationDate, ingestionStatus, contentType,
+        sizeBytes, originalFileName, storedAt, createdAt, createdBy, coverage,
         requirements: [ { id, provisionRef, heading, text, createdAt, createdBy,
           mappedControls: [ { mappingId, controlId, controlRef, title, rationale } ],
           children: [ requirement ] } ] } ] } ] } ],
@@ -133,6 +163,9 @@ Control API, and control mappings from the Control Mapping API, in
 - `coverage` is `{mapped, total}`: `total` counts the lowest-level provisions of the file
   (requirements that are no other requirement's parent) and `mapped` how many of them have at least
   one mapping. A framework's coverage adds up its files; an empty file or framework has `{0, 0}`.
+- `ingestionStatus` is `AWAITING_CONTENT` (no original yet), `STORED` or `INGESTED`; a status this
+  service does not know yet is `UNKNOWN`. `contentType`, `sizeBytes` (bytes), `originalFileName` and
+  `storedAt` describe the original and are `null` until it is uploaded.
 - Mappings whose requirement or control no longer exists are left out.
 - Lists are sorted: authorities and frameworks by name, files by publication date then title,
   requirements by `provisionRef`, groups by `groupRef`, controls by `controlRef`. Empty lists are
@@ -164,6 +197,9 @@ curl -s -i -H 'Content-Type: application/json' \
 curl -s -i -X PUT -H 'Content-Type: application/json' \
   -d '{"title":"DORA","sourceUrl":"https://eur-lex.europa.eu/eli/reg/2022/2554/oj","versionLabel":"OJ L 333, corrigendum","publicationDate":"2022-12-27"}' \
   http://localhost:8082/api/dashboard/files/<file id>
+curl -s -i -F "file=@regulation.pdf;type=application/pdf" \
+  http://localhost:8082/api/dashboard/files/<file id>/content
+curl -s -o regulation.pdf http://localhost:8082/api/dashboard/files/<file id>/content
 curl -s -i -X DELETE http://localhost:8082/api/dashboard/files/<file id>
 curl -s -i -H 'Content-Type: application/json' \
   -d '{"fileId":"<file id>","parentRequirementId":"<parent requirement id>","provisionRef":"Art. 5(2)","heading":"Governance","text":"Financial entities shall..."}' \
