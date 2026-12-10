@@ -11,6 +11,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -51,7 +52,7 @@ class ControlApiServiceImplTest {
 	@Test
 	void findControlByIdReturnsTheControlFromTheClient() {
 		ControlApiControlResponseDto control = new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID, null, "AC-2",
-				"Account Management", null, CREATED_AT, "me");
+				"Account Management", null, CREATED_AT, "me", UpstreamReviewStatus.APPROVED, null, null, null);
 		given(controlApiClient.findControlById(CONTROL_ID)).willReturn(control);
 
 		assertThat(controlApiService.findControlById(CONTROL_ID)).isEqualTo(control);
@@ -60,7 +61,8 @@ class ControlApiServiceImplTest {
 	@Test
 	void findAllControlsReturnsTheControlsFromTheClient() {
 		List<ControlApiControlResponseDto> controls = List.of(new ControlApiControlResponseDto(UUID.randomUUID(), null,
-				null, "AC-2", "Account Management", null, CREATED_AT, "me"));
+				null, "AC-2", "Account Management", null, CREATED_AT, "me",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 		given(controlApiClient.findAllControls()).willReturn(controls);
 
 		assertThat(controlApiService.findAllControls()).isEqualTo(controls);

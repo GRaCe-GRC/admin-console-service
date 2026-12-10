@@ -15,6 +15,7 @@ import io.github.gracegrc.adminconsoleservice.boot.ControlMappingApiConfig;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -67,10 +68,13 @@ class ControlMappingApiClientTest {
 			.andExpect(method(HttpMethod.GET))
 			.andRespond(withSuccess("[{\"id\":\"" + MAPPING_ID + "\",\"requirementId\":\"" + REQUIREMENT_ID
 					+ "\",\"controlId\":\"" + CONTROL_ID + "\",\"rationale\":\"Covers it\","
+					+ "\"status\":\"APPROVED\",\"reviewedBy\":\"expert\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+					+ "\"reviewComment\":\"Fine\","
 					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}]", MediaType.APPLICATION_JSON));
 
 		assertThat(client.findAllMappings()).containsExactly(new ControlMappingApiMappingResponseDto(MAPPING_ID,
-				REQUIREMENT_ID, CONTROL_ID, "Covers it", Instant.parse("2026-10-01T10:15:30Z"), "me"));
+				REQUIREMENT_ID, CONTROL_ID, "Covers it", Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.APPROVED, "expert", Instant.parse("2026-10-02T09:00:00Z"), "Fine"));
 	}
 
 	@Test
@@ -79,11 +83,22 @@ class ControlMappingApiClientTest {
 			.andExpect(method(HttpMethod.GET))
 			.andRespond(withSuccess("[{\"id\":\"" + MAPPING_ID + "\",\"requirementId\":\"" + REQUIREMENT_ID
 					+ "\",\"controlId\":\"" + CONTROL_ID + "\",\"rationale\":null,"
+					+ "\"status\":\"PENDING\",\"reviewedBy\":null,\"reviewedAt\":null,\"reviewComment\":null,"
 					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}]", MediaType.APPLICATION_JSON));
 
 		assertThat(client.findMappingsByRequirementId(REQUIREMENT_ID))
 			.containsExactly(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, null,
-					Instant.parse("2026-10-01T10:15:30Z"), "me"));
+					Instant.parse("2026-10-01T10:15:30Z"), "me", UpstreamReviewStatus.PENDING, null, null, null));
+	}
+
+	@Test
+	void findAllMappingsReadsAStatusItDoesNotKnowAsUnknown() {
+		server.expect(requestTo(URL))
+			.andRespond(withSuccess("[{\"id\":\"" + MAPPING_ID + "\",\"status\":\"ESCALATED\"}]",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findAllMappings()).extracting(ControlMappingApiMappingResponseDto::status)
+			.containsExactly(UpstreamReviewStatus.UNKNOWN);
 	}
 
 	@Test

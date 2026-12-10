@@ -15,6 +15,7 @@ import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiS
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.nio.charset.StandardCharsets;
@@ -55,7 +56,8 @@ class MappingServiceImplTest {
 
 	private static final List<ControlMappingApiMappingResponseDto> MAPPINGS = List
 		.of(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, "Covers it",
-				Instant.parse("2026-10-01T10:15:30Z"), "admin-console"));
+				Instant.parse("2026-10-01T10:15:30Z"), "admin-console",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 
 	@Mock
 	private RegulatoryApiService regulatoryApiService;

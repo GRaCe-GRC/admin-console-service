@@ -14,6 +14,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedRe
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
@@ -22,6 +23,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,6 +35,8 @@ class DashboardMapperTest {
 	private static final Instant CREATED_AT = Instant.parse("2026-10-01T10:15:30Z");
 
 	private static final Instant STORED_AT = Instant.parse("2026-10-02T08:00:00Z");
+
+	private static final Instant REVIEWED_AT = Instant.parse("2026-10-03T09:00:00Z");
 
 	private static final RegulatoryIngestionAuthorityResponseDto EBA = authority("EBA");
 
@@ -122,11 +126,91 @@ class DashboardMapperTest {
 
 		DashboardRequirement art5 = doraText.requirements().getFirst();
 		assertThat(art5.mappedControls()).containsExactly(new DashboardMappedControl(ART_5_TO_AC_2.id(),
-				AC_2.id(), "AC-2", "AC-2 title", "Because"));
+				AC_2.id(), "AC-2", "AC-2 title", "Because", ReviewStatus.APPROVED, null, null, null));
 		assertThat(art5.children().getFirst().children().getFirst().mappedControls())
 			.extracting(DashboardMappedControl::mappingId)
 			.containsExactly(ART_5_1_A_TO_AC_2.id(), ART_5_1_A_TO_AC_3.id());
 		assertThat(doraText.requirements().get(1).mappedControls()).isEmpty();
+	}
+
+	@Test
+	void toResponseDtoCountsOnlyApprovedLeavesWithAnApprovedMappingToAnApprovedControl() {
+		RegulatoryIngestionFileResponseDto reviewed = file(DORA, "Reviewed", "2025-01-01");
+		RegulatoryIngestionRequirementResponseDto covered = requirement(reviewed, null, "Art. 1");
+		RegulatoryIngestionRequirementResponseDto pendingMapping = requirement(reviewed, null, "Art. 2");
+		RegulatoryIngestionRequirementResponseDto rejectedControl = requirement(reviewed, null, "Art. 3");
+		RegulatoryIngestionRequirementResponseDto pending = requirement(reviewed, null, "Art. 4",
+				UpstreamReviewStatus.PENDING);
+		RegulatoryIngestionRequirementResponseDto rejected = requirement(reviewed, null, "Art. 5",
+				UpstreamReviewStatus.REJECTED);
+		RegulatoryIngestionRequirementResponseDto parent = requirement(reviewed, null, "Art. 6");
+		RegulatoryIngestionRequirementResponseDto pendingChild = requirement(reviewed, parent, "Art. 6(1)",
+				UpstreamReviewStatus.PENDING);
+		RegulatoryIngestionRequirementResponseDto unknown = requirement(reviewed, null, "Art. 7",
+				UpstreamReviewStatus.UNKNOWN);
+		ControlApiControlResponseDto approvedControl = control(null, null, "AC-1");
+		ControlApiControlResponseDto rejectedOne = control(null, null, "AC-9", UpstreamReviewStatus.REJECTED);
+
+		DashboardResponseDto dashboard = DashboardMapper.toResponseDto(List.of(EBA), List.of(DORA),
+				List.of(reviewed),
+				List.of(covered, pendingMapping, rejectedControl, pending, rejected, parent, pendingChild, unknown),
+				List.of(mapping(covered.id(), approvedControl.id()),
+						mapping(pendingMapping.id(), approvedControl.id(), UpstreamReviewStatus.PENDING),
+						mapping(rejectedControl.id(), rejectedOne.id()), mapping(pending.id(), approvedControl.id()),
+						mapping(rejected.id(), approvedControl.id()), mapping(parent.id(), approvedControl.id()),
+						mapping(pendingChild.id(), approvedControl.id()), mapping(unknown.id(), approvedControl.id())),
+				List.of(), List.of(approvedControl, rejectedOne));
+
+		assertThat(doraFile(dashboard, reviewed).coverage()).isEqualTo(new DashboardCoverage(1, 3));
+		assertThat(framework(dashboard, DORA).coverage()).isEqualTo(new DashboardCoverage(1, 3));
+		assertThat(doraFile(dashboard, reviewed).requirements()).extracting(DashboardRequirement::provisionRef)
+			.containsExactly("Art. 1", "Art. 2", "Art. 3", "Art. 4", "Art. 5", "Art. 6", "Art. 7");
+	}
+
+	@Test
+	void toResponseDtoCopiesTheReviewOfRequirementsControlsAndMappings() {
+		RegulatoryIngestionRequirementResponseDto requirement = new RegulatoryIngestionRequirementResponseDto(
+				UUID.randomUUID(), DORA_TEXT.id(), null, "Art. 9", null, null, CREATED_AT, "admin-console",
+				UpstreamReviewStatus.REJECTED, "expert", REVIEWED_AT, "Not a requirement");
+		ControlApiControlResponseDto control = new ControlApiControlResponseDto(UUID.randomUUID(), null, null, "PM-9",
+				"PM-9 title", null, CREATED_AT, "me", UpstreamReviewStatus.APPROVED, "lead", REVIEWED_AT, "Fine");
+		ControlMappingApiMappingResponseDto mapping = new ControlMappingApiMappingResponseDto(UUID.randomUUID(),
+				requirement.id(), control.id(), "Because", CREATED_AT, "me", UpstreamReviewStatus.PENDING, "expert",
+				REVIEWED_AT, "Reopened");
+
+		DashboardResponseDto dashboard = DashboardMapper.toResponseDto(List.of(EBA), List.of(DORA),
+				List.of(DORA_TEXT), List.of(requirement), List.of(mapping), List.of(), List.of(control));
+
+		DashboardRequirement dashboardRequirement = doraFile(dashboard, DORA_TEXT).requirements().getFirst();
+		assertThat(dashboardRequirement).extracting(DashboardRequirement::status, DashboardRequirement::reviewedBy,
+				DashboardRequirement::reviewedAt, DashboardRequirement::reviewComment)
+			.containsExactly(ReviewStatus.REJECTED, "expert", REVIEWED_AT, "Not a requirement");
+		assertThat(dashboardRequirement.mappedControls()).extracting(DashboardMappedControl::status,
+				DashboardMappedControl::reviewedBy, DashboardMappedControl::reviewedAt,
+				DashboardMappedControl::reviewComment)
+			.containsExactly(tuple(ReviewStatus.PENDING, "expert", REVIEWED_AT, "Reopened"));
+		DashboardControl dashboardControl = dashboard.ungroupedControls().getFirst();
+		assertThat(dashboardControl).extracting(DashboardControl::status, DashboardControl::reviewedBy,
+				DashboardControl::reviewedAt, DashboardControl::reviewComment)
+			.containsExactly(ReviewStatus.APPROVED, "lead", REVIEWED_AT, "Fine");
+		assertThat(dashboardControl.mappedRequirements()).extracting(DashboardMappedRequirement::status,
+				DashboardMappedRequirement::reviewedBy, DashboardMappedRequirement::reviewedAt,
+				DashboardMappedRequirement::reviewComment)
+			.containsExactly(tuple(ReviewStatus.PENDING, "expert", REVIEWED_AT, "Reopened"));
+	}
+
+	@Test
+	void toResponseDtoShowsAMissingReviewStatusAsNullAndDoesNotCountIt() {
+		RegulatoryIngestionRequirementResponseDto requirement = requirement(DORA_TEXT, null, "Art. 9", null);
+		ControlApiControlResponseDto control = control(null, null, "PM-9", null);
+
+		DashboardResponseDto dashboard = DashboardMapper.toResponseDto(List.of(EBA), List.of(DORA),
+				List.of(DORA_TEXT), List.of(requirement), List.of(mapping(requirement.id(), control.id(), null)),
+				List.of(), List.of(control));
+
+		assertThat(doraFile(dashboard, DORA_TEXT).requirements().getFirst().status()).isNull();
+		assertThat(dashboard.ungroupedControls().getFirst().status()).isNull();
+		assertThat(doraFile(dashboard, DORA_TEXT).coverage()).isEqualTo(new DashboardCoverage(0, 0));
 	}
 
 	@Test
@@ -156,10 +240,11 @@ class DashboardMapperTest {
 
 		assertThat(ac2.mappedRequirements()).containsExactly(
 				new DashboardMappedRequirement(ART_5_TO_AC_2.id(), ART_5.id(), "Art. 5", "Art. 5 heading",
-						DORA_TEXT.id(), "DORA text", DORA.id(), "DORA", EBA.id(), "EBA", "Because"),
+						DORA_TEXT.id(), "DORA text", DORA.id(), "DORA", EBA.id(), "EBA", "Because",
+						ReviewStatus.APPROVED, null, null, null),
 				new DashboardMappedRequirement(ART_5_1_A_TO_AC_2.id(), ART_5_1_A.id(), "Art. 5(1)(a)",
 						"Art. 5(1)(a) heading", DORA_TEXT.id(), "DORA text", DORA.id(), "DORA", EBA.id(), "EBA",
-						"Because"));
+						"Because", ReviewStatus.APPROVED, null, null, null));
 		assertThat(ac2.enhancements().getFirst().mappedRequirements())
 			.extracting(DashboardMappedRequirement::mappingId)
 			.containsExactly(RTS_1_TO_AC_2_1.id());
@@ -314,9 +399,14 @@ class DashboardMapperTest {
 
 	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,
 			RegulatoryIngestionRequirementResponseDto parent, String provisionRef) {
+		return requirement(file, parent, provisionRef, UpstreamReviewStatus.APPROVED);
+	}
+
+	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,
+			RegulatoryIngestionRequirementResponseDto parent, String provisionRef, UpstreamReviewStatus status) {
 		return new RegulatoryIngestionRequirementResponseDto(UUID.randomUUID(), file.id(),
 				parent == null ? null : parent.id(), provisionRef, provisionRef + " heading", provisionRef + " text",
-				CREATED_AT, "admin-console");
+				CREATED_AT, "admin-console", status, null, null, null);
 	}
 
 	private static ControlApiControlGroupResponseDto group(ControlApiControlGroupResponseDto parent, String groupRef) {
@@ -326,14 +416,24 @@ class DashboardMapperTest {
 
 	private static ControlApiControlResponseDto control(ControlApiControlGroupResponseDto group,
 			ControlApiControlResponseDto parent, String controlRef) {
+		return control(group, parent, controlRef, UpstreamReviewStatus.APPROVED);
+	}
+
+	private static ControlApiControlResponseDto control(ControlApiControlGroupResponseDto group,
+			ControlApiControlResponseDto parent, String controlRef, UpstreamReviewStatus status) {
 		return new ControlApiControlResponseDto(UUID.randomUUID(), group == null ? null : group.id(),
 				parent == null ? null : parent.id(), controlRef, controlRef + " title", controlRef + " statement",
-				CREATED_AT, "me");
+				CREATED_AT, "me", status, null, null, null);
 	}
 
 	private static ControlMappingApiMappingResponseDto mapping(UUID requirementId, UUID controlId) {
+		return mapping(requirementId, controlId, UpstreamReviewStatus.APPROVED);
+	}
+
+	private static ControlMappingApiMappingResponseDto mapping(UUID requirementId, UUID controlId,
+			UpstreamReviewStatus status) {
 		return new ControlMappingApiMappingResponseDto(UUID.randomUUID(), requirementId, controlId, "Because",
-				CREATED_AT, "me");
+				CREATED_AT, "me", status, null, null, null);
 	}
 
 }

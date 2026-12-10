@@ -19,6 +19,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -297,11 +298,24 @@ class RegulatoryIngestionServiceClientTest {
 			.andRespond(withSuccess("[{\"id\":\"" + REQUIREMENT_ID + "\",\"fileId\":\"" + FILE_ID + "\","
 					+ "\"parentRequirementId\":\"" + PARENT_ID + "\",\"provisionRef\":\"Art. 5(1)\","
 					+ "\"heading\":\"Governance\",\"text\":\"Financial entities shall...\","
+					+ "\"status\":\"APPROVED\",\"reviewedBy\":\"expert\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+					+ "\"reviewComment\":\"Fine\","
 					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}]", MediaType.APPLICATION_JSON));
 
 		assertThat(client.findAllRequirements()).containsExactly(new RegulatoryIngestionRequirementResponseDto(
 				REQUIREMENT_ID, FILE_ID, PARENT_ID, "Art. 5(1)", "Governance", "Financial entities shall...", CREATED_AT,
-				"admin-console"));
+				"admin-console", UpstreamReviewStatus.APPROVED, "expert",
+				Instant.parse("2026-10-02T09:00:00Z"), "Fine"));
+	}
+
+	@Test
+	void findAllRequirementsReadsAStatusItDoesNotKnowAsUnknown() {
+		server.expect(requestTo("http://ingestion.test/api/v1/requirements"))
+			.andRespond(withSuccess("[{\"id\":\"" + REQUIREMENT_ID + "\",\"status\":\"ESCALATED\"}]",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findAllRequirements()).extracting(RegulatoryIngestionRequirementResponseDto::status)
+			.containsExactly(UpstreamReviewStatus.UNKNOWN);
 	}
 
 	@Test

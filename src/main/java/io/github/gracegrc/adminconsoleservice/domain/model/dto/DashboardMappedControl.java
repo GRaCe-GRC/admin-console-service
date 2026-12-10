@@ -1,5 +1,6 @@
 package io.github.gracegrc.adminconsoleservice.domain.model.dto;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record DashboardMappedControl(
@@ -7,5 +8,9 @@ public record DashboardMappedControl(
 		UUID controlId,
 		String controlRef,
 		String title,
-		String rationale) {
+		String rationale,
+		ReviewStatus status,
+		String reviewedBy,
+		Instant reviewedAt,
+		String reviewComment) {
 }

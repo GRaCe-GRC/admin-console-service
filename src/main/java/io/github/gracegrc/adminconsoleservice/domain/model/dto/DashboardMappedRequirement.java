@@ -1,5 +1,6 @@
 package io.github.gracegrc.adminconsoleservice.domain.model.dto;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record DashboardMappedRequirement(
@@ -13,5 +14,9 @@ public record DashboardMappedRequirement(
 		String frameworkName,
 		UUID authorityId,
 		String authorityName,
-		String rationale) {
+		String rationale,
+		ReviewStatus status,
+		String reviewedBy,
+		Instant reviewedAt,
+		String reviewComment) {
 }

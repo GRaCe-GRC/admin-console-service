@@ -18,6 +18,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -88,11 +89,14 @@ class ControlApiClientTest {
 			.andRespond(withSuccess("[{\"id\":\"" + CONTROL_ID + "\",\"groupId\":\"" + GROUP_ID + "\","
 					+ "\"parentControlId\":\"" + PARENT_CONTROL_ID + "\",\"controlRef\":\"AC-2(1)\","
 					+ "\"title\":\"Automated Account Management\",\"statement\":\"Support the management...\","
+					+ "\"status\":\"APPROVED\",\"reviewedBy\":\"expert\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+					+ "\"reviewComment\":\"Fine\","
 					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}]", MediaType.APPLICATION_JSON));
 
 		assertThat(client.findAllControls()).containsExactly(new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID,
 				PARENT_CONTROL_ID, "AC-2(1)", "Automated Account Management", "Support the management...", CREATED_AT,
-				"me"));
+				"me", UpstreamReviewStatus.APPROVED, "expert",
+				Instant.parse("2026-10-02T09:00:00Z"), "Fine"));
 	}
 
 	@Test
@@ -101,11 +105,23 @@ class ControlApiClientTest {
 			.andExpect(method(HttpMethod.GET))
 			.andRespond(withSuccess("{\"id\":\"" + CONTROL_ID + "\",\"groupId\":\"" + GROUP_ID + "\","
 					+ "\"parentControlId\":null,\"controlRef\":\"AC-2\",\"title\":\"Account Management\","
-					+ "\"statement\":null,\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}",
-					MediaType.APPLICATION_JSON));
+					+ "\"statement\":null,\"status\":\"PENDING\",\"reviewedBy\":null,\"reviewedAt\":null,"
+					+ "\"reviewComment\":null,\"createdAt\":\"2026-10-01T10:15:30Z\","
+					+ "\"createdBy\":\"me\"}", MediaType.APPLICATION_JSON));
 
 		assertThat(client.findControlById(CONTROL_ID)).isEqualTo(new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID,
-				null, "AC-2", "Account Management", null, CREATED_AT, "me"));
+				null, "AC-2", "Account Management", null, CREATED_AT, "me",
+				UpstreamReviewStatus.PENDING, null, null, null));
+	}
+
+	@Test
+	void findControlByIdReadsAStatusItDoesNotKnowAsUnknown() {
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("{\"id\":\"" + CONTROL_ID + "\",\"controlRef\":\"AC-2\",\"status\":\"ESCALATED\"}",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findControlById(CONTROL_ID).status()).isEqualTo(UpstreamReviewStatus.UNKNOWN);
 	}
 
 	@Test
