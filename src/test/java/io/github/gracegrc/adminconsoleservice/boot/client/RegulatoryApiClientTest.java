@@ -15,7 +15,9 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAut
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.time.Instant;
@@ -137,12 +139,15 @@ class RegulatoryApiClientTest {
 			.andExpect(method(HttpMethod.GET))
 			.andRespond(withSuccess("{\"id\":\"" + REQUIREMENT_ID + "\",\"fileId\":\"" + FILE_ID + "\","
 					+ "\"parentRequirementId\":null,\"provisionRef\":\"Art. 5\",\"heading\":\"Governance\","
-					+ "\"text\":null,\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}",
+					+ "\"text\":null,\"status\":\"PENDING\",\"reviewedBy\":\"admin-console\","
+					+ "\"reviewedAt\":\"2026-10-02T09:00:00Z\",\"reviewComment\":\"Reopened\","
+					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"admin-console\"}",
 					MediaType.APPLICATION_JSON));
 
 		assertThat(client.findRequirementById(REQUIREMENT_ID)).isEqualTo(new RegulatoryApiRequirementResponseDto(
 				REQUIREMENT_ID, FILE_ID, null, "Art. 5", "Governance", null, Instant.parse("2026-10-01T10:15:30Z"),
-				"admin-console"));
+				"admin-console", UpstreamReviewStatus.PENDING, "admin-console", Instant.parse("2026-10-02T09:00:00Z"),
+				"Reopened"));
 	}
 
 	@Test
@@ -215,6 +220,53 @@ class RegulatoryApiClientTest {
 
 		assertThatThrownBy(() -> client.updateRequirement(REQUIREMENT_ID,
 				new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null)))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The regulatory API returned 500");
+	}
+
+	@Test
+	void findRequirementByIdReadsAStatusItDoesNotKnowAsUnknown() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID))
+			.andRespond(withSuccess("{\"id\":\"" + REQUIREMENT_ID + "\",\"status\":\"ESCALATED\"}",
+					MediaType.APPLICATION_JSON));
+
+		assertThat(client.findRequirementById(REQUIREMENT_ID).status()).isEqualTo(UpstreamReviewStatus.UNKNOWN);
+	}
+
+	@Test
+	void reviewRequirementPutsTheReview() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID + "/review"))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json(
+					"{\"status\":\"APPROVED\",\"reviewedBy\":\"admin-console\",\"comment\":\"Checked\"}", true))
+			.andRespond(withSuccess("{\"id\":\"" + REQUIREMENT_ID + "\",\"status\":\"APPROVED\"}",
+					MediaType.APPLICATION_JSON));
+
+		client.reviewRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console", "Checked"));
+	}
+
+	@Test
+	void reviewRequirementWithTheCurrentStatusKeepsTheConflict() {
+		String problem = "{\"status\":409,\"detail\":\"Requirement " + REQUIREMENT_ID + " is already APPROVED.\"}";
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID + "/review"))
+			.andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.reviewRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console", null)))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void reviewRequirementWhenTheApiFailsIsThrownAsAnInvalidResponseOfTheRegulatoryApi() {
+		server.expect(requestTo("http://regulatory.test/api/v1/requirements/" + REQUIREMENT_ID + "/review"))
+			.andRespond(withServerError());
+
+		assertThatThrownBy(() -> client.reviewRequirement(REQUIREMENT_ID,
+				new RegulatoryApiRequirementReviewRequestDto(UpstreamReviewStatus.REJECTED, "admin-console", null)))
 			.isExactlyInstanceOf(RestClientException.class)
 			.hasMessage("The regulatory API returned 500");
 	}

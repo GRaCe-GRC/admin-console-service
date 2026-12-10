@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +36,12 @@ class ControlMapperTest {
 
 		assertThat(request).isEqualTo(new ControlApiControlUpdateRequestDto(null, PARENT_CONTROL_ID, "AC-2(1)",
 				"Automated Account Management", null));
+	}
+
+	@Test
+	void toControlApiReviewRequestCopiesTheReviewAndAddsReviewedBy() {
+		assertThat(ControlMapper.toControlApiReviewRequest(new ReviewRequestDto(ReviewStatus.REJECTED, null)))
+			.isEqualTo(new ControlApiControlReviewRequestDto(UpstreamReviewStatus.REJECTED, "admin-console", null));
 	}
 
 }

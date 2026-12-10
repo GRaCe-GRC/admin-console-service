@@ -21,4 +21,15 @@ class ReviewMapperTest {
 		assertThat(ReviewMapper.toReviewStatus(null)).isNull();
 	}
 
+	@ParameterizedTest
+	@EnumSource(ReviewStatus.class)
+	void toUpstreamReviewStatusKeepsTheName(ReviewStatus status) {
+		assertThat(ReviewMapper.toUpstreamReviewStatus(status)).isEqualTo(UpstreamReviewStatus.valueOf(status.name()));
+	}
+
+	@Test
+	void toUpstreamReviewStatusOfNullIsNull() {
+		assertThat(ReviewMapper.toUpstreamReviewStatus(null)).isNull();
+	}
+
 }

@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +41,14 @@ class ControlMappingMapperTest {
 		assertThat(ControlMappingMapper
 			.toControlMappingApiUpdateRequest(new ControlMappingUpdateRequestDto("Now covers it")))
 			.isEqualTo(new ControlMappingApiMappingUpdateRequestDto("Now covers it"));
+	}
+
+	@Test
+	void toControlMappingApiReviewRequestCopiesTheReviewAndAddsReviewedBy() {
+		assertThat(ControlMappingMapper
+			.toControlMappingApiReviewRequest(new ReviewRequestDto(ReviewStatus.APPROVED, "Checked")))
+			.isEqualTo(new ControlMappingApiMappingReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console",
+					"Checked"));
 	}
 
 }

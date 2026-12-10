@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +45,14 @@ class RegulatoryRequirementMapperTest {
 
 		assertThat(request).isEqualTo(
 				new RegulatoryApiRequirementUpdateRequestDto("Art. 5(2)", "Governance", "Financial entities shall..."));
+	}
+
+	@Test
+	void toRegulatoryApiReviewRequestCopiesTheReviewAndAddsReviewedBy() {
+		assertThat(RegulatoryRequirementMapper
+			.toRegulatoryApiReviewRequest(new ReviewRequestDto(ReviewStatus.PENDING, "Reopened")))
+			.isEqualTo(new RegulatoryApiRequirementReviewRequestDto(UpstreamReviewStatus.PENDING, "admin-console",
+					"Reopened"));
 	}
 
 }

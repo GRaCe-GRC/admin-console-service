@@ -12,4 +12,8 @@ public final class ReviewMapper {
 		return status != null ? ReviewStatus.valueOf(status.name()) : null;
 	}
 
+	public static UpstreamReviewStatus toUpstreamReviewStatus(ReviewStatus status) {
+		return status != null ? UpstreamReviewStatus.valueOf(status.name()) : null;
+	}
+
 }

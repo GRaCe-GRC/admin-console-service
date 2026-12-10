@@ -5,6 +5,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
 import java.net.URI;
 import java.util.List;
@@ -75,6 +76,14 @@ public class ControlApiClient {
 
 	public void deleteControl(UUID id) {
 		delete(CONTROLS_PATH, id);
+	}
+
+	public void reviewControl(UUID id, ControlApiControlReviewRequestDto request) {
+		call(() -> controlApiRestClient.put()
+			.uri(CONTROLS_PATH + "/{id}/review", id)
+			.body(request)
+			.retrieve()
+			.toBodilessEntity());
 	}
 
 	private URI create(String path, Object request) {

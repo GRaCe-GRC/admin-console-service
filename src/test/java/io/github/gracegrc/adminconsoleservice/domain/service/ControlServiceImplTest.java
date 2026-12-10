@@ -8,9 +8,13 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,6 +69,25 @@ class ControlServiceImplTest {
 		controlService.updateControl(ID, UPDATE_REQUEST);
 
 		then(controlApiService).should().updateControl(ID, CALLED_SERVICE_UPDATE_REQUEST);
+	}
+
+	@Test
+	void reviewControlSendsTheReviewWithReviewedByAdminConsole() {
+		controlService.reviewControl(ID, new ReviewRequestDto(ReviewStatus.APPROVED, "Checked"));
+
+		then(controlApiService).should()
+			.reviewControl(ID, new ControlApiControlReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console",
+					"Checked"));
+	}
+
+	@Test
+	void reviewControlThrowsWhatTheCalledServiceThrows() {
+		HttpClientErrorException notFound = notFound();
+		willThrow(notFound).given(controlApiService).reviewControl(ID,
+				new ControlApiControlReviewRequestDto(UpstreamReviewStatus.REJECTED, "admin-console", null));
+
+		assertThatThrownBy(() -> controlService.reviewControl(ID, new ReviewRequestDto(ReviewStatus.REJECTED, null)))
+			.isSameAs(notFound);
 	}
 
 	private static HttpClientErrorException notFound() {

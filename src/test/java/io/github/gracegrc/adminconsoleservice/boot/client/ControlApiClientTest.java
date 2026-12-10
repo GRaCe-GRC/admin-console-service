@@ -17,6 +17,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.IOException;
@@ -112,6 +113,44 @@ class ControlApiClientTest {
 		assertThat(client.findControlById(CONTROL_ID)).isEqualTo(new ControlApiControlResponseDto(CONTROL_ID, GROUP_ID,
 				null, "AC-2", "Account Management", null, CREATED_AT, "me",
 				UpstreamReviewStatus.PENDING, null, null, null));
+	}
+
+	@Test
+	void reviewControlPutsTheReview() {
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID + "/review"))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json("{\"status\":\"REJECTED\",\"reviewedBy\":\"admin-console\",\"comment\":null}",
+					true))
+			.andRespond(withSuccess("{\"id\":\"" + CONTROL_ID + "\",\"status\":\"REJECTED\"}",
+					MediaType.APPLICATION_JSON));
+
+		client.reviewControl(CONTROL_ID,
+				new ControlApiControlReviewRequestDto(UpstreamReviewStatus.REJECTED, "admin-console", null));
+	}
+
+	@Test
+	void reviewControlForAnUnknownIdKeepsTheNotFound() {
+		String problem = "{\"status\":404,\"detail\":\"Control " + CONTROL_ID + " not found\"}";
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID + "/review"))
+			.andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.reviewControl(CONTROL_ID,
+				new ControlApiControlReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console", null)))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void reviewControlWhenTheApiIsUnreachableIsThrownAsUnavailable() {
+		server.expect(requestTo("http://control.test/api/v1/controls/" + CONTROL_ID + "/review"))
+			.andRespond(withException(new ConnectException("Connection refused")));
+
+		assertThatThrownBy(() -> client.reviewControl(CONTROL_ID,
+				new ControlApiControlReviewRequestDto(UpstreamReviewStatus.PENDING, "admin-console", null)))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The control API is unavailable");
 	}
 
 	@Test

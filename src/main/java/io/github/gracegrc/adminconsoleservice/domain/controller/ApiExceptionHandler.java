@@ -1,7 +1,11 @@
 package io.github.gracegrc.adminconsoleservice.domain.controller;
 
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.MappingNeedsApprovedContentException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +15,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.unit.DataSize;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,6 +27,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -32,7 +38,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		this.maxFileSize = maxFileSize;
 	}
 
-	@ExceptionHandler({ RequirementHasMappingsException.class, ControlHasMappingsException.class })
+	@ExceptionHandler({ RequirementHasMappingsException.class, ControlHasMappingsException.class,
+			MappingNeedsApprovedContentException.class })
 	public ProblemDetail handleConflict(RuntimeException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
 	}
@@ -74,11 +81,32 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	}
 
 	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ResponseEntity<Object> response = super.handleHttpMessageNotReadable(ex, headers, status, request);
+		if (ex.getCause() instanceof InvalidFormatException invalid && invalid.getTargetType() != null
+				&& invalid.getTargetType().isEnum() && !invalid.getPath().isEmpty() && response != null
+				&& response.getBody() instanceof ProblemDetail problem) {
+			problem.setProperty("errors", Map.of(invalid.getPath().getLast().getPropertyName(),
+					"must be one of " + knownValues(invalid.getTargetType())));
+		}
+		return response;
+	}
+
+	@Override
 	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
 				"The file is larger than " + maxFileSize.toMegabytes() + " MB.");
 		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	private static String knownValues(Class<?> type) {
+		return Arrays.stream(type.getFields())
+			.filter(Field::isEnumConstant)
+			.filter(constant -> !constant.isAnnotationPresent(JsonEnumDefaultValue.class))
+			.map(Field::getName)
+			.collect(Collectors.joining(", "));
 	}
 
 	private ResponseEntity<Object> badGateway(String detail) {

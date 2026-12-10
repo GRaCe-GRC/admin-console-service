@@ -4,6 +4,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAut
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -64,6 +65,14 @@ public class RegulatoryApiClient {
 	public void updateRequirement(UUID id, RegulatoryApiRequirementUpdateRequestDto request) {
 		call(() -> regulatoryApiRestClient.put()
 			.uri(REQUIREMENTS_PATH + "/{id}", id)
+			.body(request)
+			.retrieve()
+			.toBodilessEntity());
+	}
+
+	public void reviewRequirement(UUID id, RegulatoryApiRequirementReviewRequestDto request) {
+		call(() -> regulatoryApiRestClient.put()
+			.uri(REQUIREMENTS_PATH + "/{id}/review", id)
 			.body(request)
 			.retrieve()
 			.toBodilessEntity());

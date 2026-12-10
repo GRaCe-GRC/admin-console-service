@@ -9,7 +9,9 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAut
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -65,7 +67,8 @@ class RegulatoryApiServiceImplTest {
 	@Test
 	void findRequirementByIdReturnsTheRequirementFromTheClient() {
 		RegulatoryApiRequirementResponseDto requirement = new RegulatoryApiRequirementResponseDto(ID, FILE_ID, null,
-				"Art. 5", null, null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console");
+				"Art. 5", null, null, Instant.parse("2026-10-01T10:15:30Z"), "admin-console", UpstreamReviewStatus.APPROVED,
+				null, null, null);
 		given(regulatoryApiClient.findRequirementById(ID)).willReturn(requirement);
 
 		assertThat(regulatoryApiService.findRequirementById(ID)).isEqualTo(requirement);
@@ -79,6 +82,16 @@ class RegulatoryApiServiceImplTest {
 		regulatoryApiService.updateRequirement(ID, request);
 
 		then(regulatoryApiClient).should().updateRequirement(ID, request);
+	}
+
+	@Test
+	void reviewRequirementPassesTheRequestToTheClient() {
+		RegulatoryApiRequirementReviewRequestDto request = new RegulatoryApiRequirementReviewRequestDto(
+				UpstreamReviewStatus.PENDING, "admin-console", "Reopened");
+
+		regulatoryApiService.reviewRequirement(ID, request);
+
+		then(regulatoryApiClient).should().reviewRequirement(ID, request);
 	}
 
 }
