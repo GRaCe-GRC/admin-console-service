@@ -18,7 +18,7 @@ class ControlMappingMapperTest {
 	@Test
 	void toControlMappingApiRequestCopiesTheFieldsAndAddsCreatedBy() {
 		ControlMappingApiMappingRequestDto request = ControlMappingMapper.toControlMappingApiRequest(
-				new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, "Covers it"), "admin-console");
+				new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, "Covers it"));
 
 		assertThat(request).isEqualTo(
 				new ControlMappingApiMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, "Covers it", "admin-console"));
@@ -27,7 +27,7 @@ class ControlMappingMapperTest {
 	@Test
 	void toControlMappingApiRequestKeepsAMissingRationale() {
 		ControlMappingApiMappingRequestDto request = ControlMappingMapper.toControlMappingApiRequest(
-				new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, null), "admin-console");
+				new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, null));
 
 		assertThat(request.rationale()).isNull();
 	}

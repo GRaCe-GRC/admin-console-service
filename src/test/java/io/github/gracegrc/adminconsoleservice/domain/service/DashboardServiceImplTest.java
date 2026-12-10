@@ -8,16 +8,16 @@ import io.github.gracegrc.adminconsoleservice.domain.mapper.DashboardMapper;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardControl;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardControlGroup;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -46,9 +46,9 @@ class DashboardServiceImplTest {
 
 	private static final Instant STORED_AT = Instant.parse("2026-10-02T08:00:00Z");
 
-	private static final RegulatoryAuthorityResponseDto EBA = authority("EBA");
+	private static final RegulatoryIngestionAuthorityResponseDto EBA = authority("EBA");
 
-	private static final RegulatoryAuthorityResponseDto BAFIN = authority("BaFin");
+	private static final RegulatoryIngestionAuthorityResponseDto BAFIN = authority("BaFin");
 
 	private static final RegulatoryIngestionFrameworkResponseDto DORA = framework(EBA, "DORA");
 
@@ -199,7 +199,7 @@ class DashboardServiceImplTest {
 				List.of(AU, AC_1, AC), List.of(PM_1_1, AC_3, PM_1, AC_2_1, AC_2));
 	}
 
-	private void givenUpstream(List<RegulatoryAuthorityResponseDto> authorities,
+	private void givenUpstream(List<RegulatoryIngestionAuthorityResponseDto> authorities,
 			List<RegulatoryIngestionFrameworkResponseDto> frameworks, List<RegulatoryIngestionFileResponseDto> files,
 			List<RegulatoryIngestionRequirementResponseDto> requirements,
 			List<ControlMappingApiMappingResponseDto> mappings, List<ControlApiControlGroupResponseDto> groups,
@@ -218,11 +218,11 @@ class DashboardServiceImplTest {
 		return List.of();
 	}
 
-	private static RegulatoryAuthorityResponseDto authority(String name) {
-		return new RegulatoryAuthorityResponseDto(UUID.randomUUID(), name, "EU", CREATED_AT, true, "admin-console");
+	private static RegulatoryIngestionAuthorityResponseDto authority(String name) {
+		return new RegulatoryIngestionAuthorityResponseDto(UUID.randomUUID(), name, "EU", CREATED_AT, true, "admin-console");
 	}
 
-	private static RegulatoryIngestionFrameworkResponseDto framework(RegulatoryAuthorityResponseDto authority,
+	private static RegulatoryIngestionFrameworkResponseDto framework(RegulatoryIngestionAuthorityResponseDto authority,
 			String name) {
 		return new RegulatoryIngestionFrameworkResponseDto(UUID.randomUUID(), authority.id(), name, name + " short",
 				name + " citation", true, CREATED_AT, "admin-console");
@@ -232,7 +232,7 @@ class DashboardServiceImplTest {
 			String title, String publicationDate) {
 		return new RegulatoryIngestionFileResponseDto(UUID.randomUUID(), framework.id(), title,
 				"https://example.org/" + title, "v1", publicationDate == null ? null : LocalDate.parse(publicationDate),
-				IngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
+				RegulatoryIngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
 	}
 
 	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,

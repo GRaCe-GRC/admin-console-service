@@ -1,15 +1,11 @@
 package io.github.gracegrc.adminconsoleservice.service.regulatory;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryAuthorityMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFileMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFrameworkMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryRequirementMapper;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -23,18 +19,18 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public void updateAuthority(UUID id, RegulatoryAuthorityUpdateRequestDto request) {
-		regulatoryApiClient.updateAuthority(id, RegulatoryAuthorityMapper.toRegulatoryApiUpdateRequest(request));
+	public void updateAuthority(UUID id, RegulatoryApiAuthorityUpdateRequestDto request) {
+		regulatoryApiClient.updateAuthority(id, request);
 	}
 
 	@Override
-	public void updateFramework(UUID id, RegulatoryFrameworkUpdateRequestDto request) {
-		regulatoryApiClient.updateFramework(id, RegulatoryFrameworkMapper.toRegulatoryApiUpdateRequest(request));
+	public void updateFramework(UUID id, RegulatoryApiFrameworkUpdateRequestDto request) {
+		regulatoryApiClient.updateFramework(id, request);
 	}
 
 	@Override
-	public void updateFile(UUID id, RegulatoryFileUpdateRequestDto request) {
-		regulatoryApiClient.updateFile(id, RegulatoryFileMapper.toRegulatoryApiUpdateRequest(request));
+	public void updateFile(UUID id, RegulatoryApiFileUpdateRequestDto request) {
+		regulatoryApiClient.updateFile(id, request);
 	}
 
 	@Override
@@ -43,8 +39,8 @@ public class RegulatoryApiServiceImpl implements RegulatoryApiService {
 	}
 
 	@Override
-	public void updateRequirement(UUID id, RegulatoryRequirementUpdateRequestDto request) {
-		regulatoryApiClient.updateRequirement(id, RegulatoryRequirementMapper.toRegulatoryApiUpdateRequest(request));
+	public void updateRequirement(UUID id, RegulatoryApiRequirementUpdateRequestDto request) {
+		regulatoryApiClient.updateRequirement(id, request);
 	}
 
 }

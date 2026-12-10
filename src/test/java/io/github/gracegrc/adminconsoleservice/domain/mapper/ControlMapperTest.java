@@ -18,8 +18,7 @@ class ControlMapperTest {
 	@Test
 	void toControlApiRequestCopiesTheFieldsAndAddsCreatedBy() {
 		ControlApiControlRequestDto request = ControlMapper.toControlApiRequest(new ControlRequestDto(GROUP_ID,
-				PARENT_CONTROL_ID, "AC-2(1)", "Automated Account Management", "Support the management..."),
-				"admin-console");
+				PARENT_CONTROL_ID, "AC-2(1)", "Automated Account Management", "Support the management..."));
 
 		assertThat(request).isEqualTo(new ControlApiControlRequestDto(GROUP_ID, PARENT_CONTROL_ID, "AC-2(1)",
 				"Automated Account Management", "Support the management...", "admin-console"));

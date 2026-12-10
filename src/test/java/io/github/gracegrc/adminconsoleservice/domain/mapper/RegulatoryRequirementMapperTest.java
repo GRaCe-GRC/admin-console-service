@@ -19,8 +19,7 @@ class RegulatoryRequirementMapperTest {
 	void toIngestionRequestCopiesTheFieldsAndAddsCreatedBy() {
 		RegulatoryIngestionRequirementRequestDto request = RegulatoryRequirementMapper.toIngestionRequest(
 				new RegulatoryRequirementRequestDto(FILE_ID, PARENT_ID, "Art. 5(2)", "Governance",
-						"Financial entities shall..."),
-				"admin-console");
+						"Financial entities shall..."));
 
 		assertThat(request).isEqualTo(new RegulatoryIngestionRequirementRequestDto(FILE_ID, PARENT_ID, "Art. 5(2)",
 				"Governance", "Financial entities shall...", "admin-console"));
@@ -29,7 +28,7 @@ class RegulatoryRequirementMapperTest {
 	@Test
 	void toIngestionRequestKeepsAMissingParent() {
 		RegulatoryIngestionRequirementRequestDto request = RegulatoryRequirementMapper
-			.toIngestionRequest(new RegulatoryRequirementRequestDto(FILE_ID, null, "Art. 5", null, null), "admin-console");
+			.toIngestionRequest(new RegulatoryRequirementRequestDto(FILE_ID, null, "Art. 5", null, null));
 
 		assertThat(request).isEqualTo(
 				new RegulatoryIngestionRequirementRequestDto(FILE_ID, null, "Art. 5", null, null, "admin-console"));

@@ -13,9 +13,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import io.github.gracegrc.adminconsoleservice.boot.RegulatoryIngestionServiceConfig;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -214,9 +214,9 @@ class RegulatoryIngestionServiceClientFileContentTest {
 					RegulatoryIngestionFileResponseDto::sizeBytes, RegulatoryIngestionFileResponseDto::originalFileName,
 					RegulatoryIngestionFileResponseDto::storedAt)
 			.containsExactly(
-					tuple(IngestionStatus.INGESTED, "application/pdf", 26L, "dora.pdf",
+					tuple(RegulatoryIngestionStatus.INGESTED, "application/pdf", 26L, "dora.pdf",
 							Instant.parse("2026-10-02T08:00:00Z")),
-					tuple(IngestionStatus.UNKNOWN, null, null, null, null));
+					tuple(RegulatoryIngestionStatus.UNKNOWN, null, null, null, null));
 	}
 
 	private static HttpHeaders contentHeaders() {

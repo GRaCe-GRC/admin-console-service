@@ -2,12 +2,12 @@ package io.github.gracegrc.adminconsoleservice.domain.service;
 
 import io.github.gracegrc.adminconsoleservice.domain.mapper.DashboardMapper;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
@@ -41,7 +41,7 @@ public class DashboardServiceImpl implements DashboardService {
 
 	@Override
 	public DashboardResponseDto retrieveDashboard() {
-		CompletableFuture<List<RegulatoryAuthorityResponseDto>> authorities = fetch(
+		CompletableFuture<List<RegulatoryIngestionAuthorityResponseDto>> authorities = fetch(
 				regulatoryIngestionService::findAllAuthorities);
 		CompletableFuture<List<RegulatoryIngestionFrameworkResponseDto>> frameworks = fetch(
 				regulatoryIngestionService::findAllFrameworks);

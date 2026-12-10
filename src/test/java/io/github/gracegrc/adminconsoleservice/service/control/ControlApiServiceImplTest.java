@@ -5,10 +5,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlGroupRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlGroupUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupUpdateRequestDto;
@@ -71,21 +67,23 @@ class ControlApiServiceImplTest {
 	}
 
 	@Test
-	void createControlGroupSendsTheGroupWithCreatedByAndReturnsTheNewId() {
-		given(controlApiClient.createControlGroup(
-				new ControlApiControlGroupRequestDto(PARENT_GROUP_ID, "AC-1", "Policy", "admin-console")))
-			.willReturn(GROUP_ID);
+	void createControlGroupPassesTheRequestToTheClient() {
+		ControlApiControlGroupRequestDto request = new ControlApiControlGroupRequestDto(PARENT_GROUP_ID, "AC-1",
+				"Policy", "admin-console");
 
-		assertThat(controlApiService.createControlGroup(new ControlGroupRequestDto(PARENT_GROUP_ID, "AC-1", "Policy")))
-			.isEqualTo(GROUP_ID);
+		given(controlApiClient.createControlGroup(request)).willReturn(GROUP_ID);
+
+		assertThat(controlApiService.createControlGroup(request)).isEqualTo(GROUP_ID);
 	}
 
 	@Test
-	void updateControlGroupSendsEveryField() {
-		controlApiService.updateControlGroup(GROUP_ID, new ControlGroupUpdateRequestDto(null, "AC", "Access Control"));
+	void updateControlGroupPassesTheRequestToTheClient() {
+		ControlApiControlGroupUpdateRequestDto request = new ControlApiControlGroupUpdateRequestDto(null, "AC",
+				"Access Control");
 
-		then(controlApiClient).should()
-			.updateControlGroup(GROUP_ID, new ControlApiControlGroupUpdateRequestDto(null, "AC", "Access Control"));
+		controlApiService.updateControlGroup(GROUP_ID, request);
+
+		then(controlApiClient).should().updateControlGroup(GROUP_ID, request);
 	}
 
 	@Test
@@ -96,24 +94,23 @@ class ControlApiServiceImplTest {
 	}
 
 	@Test
-	void createControlSendsTheControlWithCreatedByAndReturnsTheNewId() {
-		given(controlApiClient.createControl(new ControlApiControlRequestDto(GROUP_ID, PARENT_CONTROL_ID, "AC-2(1)",
-				"Automated Account Management", "Support the management...", "admin-console")))
-			.willReturn(CONTROL_ID);
+	void createControlPassesTheRequestToTheClient() {
+		ControlApiControlRequestDto request = new ControlApiControlRequestDto(GROUP_ID, PARENT_CONTROL_ID, "AC-2(1)",
+				"Automated Account Management", "Support the management...", "admin-console");
 
-		assertThat(controlApiService.createControl(new ControlRequestDto(GROUP_ID, PARENT_CONTROL_ID, "AC-2(1)",
-				"Automated Account Management", "Support the management...")))
-			.isEqualTo(CONTROL_ID);
+		given(controlApiClient.createControl(request)).willReturn(CONTROL_ID);
+
+		assertThat(controlApiService.createControl(request)).isEqualTo(CONTROL_ID);
 	}
 
 	@Test
-	void updateControlSendsEveryField() {
-		controlApiService.updateControl(CONTROL_ID,
-				new ControlUpdateRequestDto(GROUP_ID, null, "AC-2", "Account Management", null));
+	void updateControlPassesTheRequestToTheClient() {
+		ControlApiControlUpdateRequestDto request = new ControlApiControlUpdateRequestDto(GROUP_ID, null, "AC-2",
+				"Account Management", null);
 
-		then(controlApiClient).should()
-			.updateControl(CONTROL_ID,
-					new ControlApiControlUpdateRequestDto(GROUP_ID, null, "AC-2", "Account Management", null));
+		controlApiService.updateControl(CONTROL_ID, request);
+
+		then(controlApiClient).should().updateControl(CONTROL_ID, request);
 	}
 
 	@Test

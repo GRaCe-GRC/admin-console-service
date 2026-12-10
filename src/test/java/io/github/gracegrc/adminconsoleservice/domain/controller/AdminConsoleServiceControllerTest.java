@@ -33,12 +33,14 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequire
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.service.ControlGroupService;
+import io.github.gracegrc.adminconsoleservice.domain.service.ControlService;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
-import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
-import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
-import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryAuthorityService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryRequirementService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -145,19 +147,25 @@ class AdminConsoleServiceControllerTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryIngestionService regulatoryIngestionService;
-
-	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
-
-	@MockitoBean
 	private DashboardService dashboardService;
 
 	@MockitoBean
-	private ControlMappingApiService controlMappingApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
 
 	@MockitoBean
-	private ControlApiService controlApiService;
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
+
+	@MockitoBean
+	private ControlGroupService controlGroupService;
+
+	@MockitoBean
+	private ControlService controlService;
 
 	@MockitoBean
 	private MappingService mappingService;
@@ -233,7 +241,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postCreatesTheAuthorityAndReturnsAnEmptyBody() {
-		given(regulatoryIngestionService.createAuthority(new RegulatoryAuthorityRequestDto("EBA", "EU"))).willReturn(ID);
+		given(regulatoryAuthorityService.createAuthority(new RegulatoryAuthorityRequestDto("EBA", "EU"))).willReturn(ID);
 
 		assertThat(mvc.post().uri("/api/dashboard/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.CREATED)
@@ -252,7 +260,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"name\":\"must not be blank\","
 					+ "\"jurisdiction\":\"must not be blank\"}}");
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -260,7 +268,7 @@ class AdminConsoleServiceControllerTest {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"An authority named 'EBA' already exists\"}";
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
-		given(regulatoryIngestionService.createAuthority(any())).willThrow(HttpClientErrorException.create(
+		given(regulatoryAuthorityService.createAuthority(any())).willThrow(HttpClientErrorException.create(
 				HttpStatus.CONFLICT, "Conflict", headers, problem.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
 
 		assertThat(mvc.post().uri("/api/dashboard/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -274,7 +282,7 @@ class AdminConsoleServiceControllerTest {
 	void aClientErrorWithoutHeadersIsReturnedWithItsStatusAndBody() {
 		willThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", null,
 				"Not Found".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))
-			.given(regulatoryIngestionService)
+			.given(regulatoryAuthorityService)
 			.deleteAuthority(ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/authorities/{id}", ID)).hasStatus(HttpStatus.NOT_FOUND)
@@ -284,7 +292,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void aServerErrorFromTheIngestionServiceReturnsBadGateway() {
-		given(regulatoryIngestionService.createAuthority(any())).willThrow(HttpServerErrorException.create(
+		given(regulatoryAuthorityService.createAuthority(any())).willThrow(HttpServerErrorException.create(
 				HttpStatus.BAD_GATEWAY, "Bad Gateway", HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
 
 		assertThat(mvc.post().uri("/api/dashboard/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -295,7 +303,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void anInvalidResponseFromTheIngestionServiceReturnsBadGateway() {
-		given(regulatoryIngestionService.createAuthority(any())).willThrow(
+		given(regulatoryAuthorityService.createAuthority(any())).willThrow(
 				new RestClientException("The regulatory ingestion service did not return the location of the new authority"));
 
 		assertThat(mvc.post().uri("/api/dashboard/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
@@ -307,7 +315,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void anUnreachableIngestionServiceReturnsBadGateway() {
-		given(regulatoryIngestionService.createAuthority(any())).willThrow(new ResourceAccessException("Connection refused"));
+		given(regulatoryAuthorityService.createAuthority(any())).willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.post().uri("/api/dashboard/authorities").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
 			.hasStatus(HttpStatus.BAD_GATEWAY)
@@ -318,7 +326,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteReturnsNoContent() {
 		assertThat(mvc.delete().uri("/api/dashboard/authorities/{id}", ID)).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
-		then(regulatoryIngestionService).should().deleteAuthority(ID);
+		then(regulatoryAuthorityService).should().deleteAuthority(ID);
 	}
 
 	@Test
@@ -328,7 +336,7 @@ class AdminConsoleServiceControllerTest {
 		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
 		willThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", headers,
 				problem.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))
-			.given(regulatoryIngestionService)
+			.given(regulatoryAuthorityService)
 			.deleteAuthority(ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/authorities/{id}", ID)).hasStatus(HttpStatus.NOT_FOUND)
@@ -339,7 +347,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void deleteWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryIngestionService).deleteAuthority(ID);
+		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryAuthorityService).deleteAuthority(ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/authorities/{id}", ID)).hasStatus(HttpStatus.BAD_GATEWAY);
 	}
@@ -347,12 +355,12 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/authorities/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postFrameworkCreatesItAndReturnsItsLocation() {
-		given(regulatoryIngestionService.createFramework(FRAMEWORK_REQUEST)).willReturn(FRAMEWORK_ID);
+		given(regulatoryFrameworkService.createFramework(FRAMEWORK_REQUEST)).willReturn(FRAMEWORK_ID);
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/frameworks")
@@ -374,14 +382,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"authorityId\":\"must not be null\",\"name\":\"must not be blank\","
 					+ "\"shortName\":\"size must be between 0 and 255\"}}");
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postFrameworkWithADuplicateNameReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,"
 				+ "\"detail\":\"A framework named 'Digital Operational Resilience Act' already exists\"}";
-		given(regulatoryIngestionService.createFramework(FRAMEWORK_REQUEST)).willThrow(conflict(problem));
+		given(regulatoryFrameworkService.createFramework(FRAMEWORK_REQUEST)).willThrow(conflict(problem));
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/frameworks")
@@ -396,7 +404,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void postFrameworkForAnUnknownAuthorityReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Authority " + ID + " not found\"}";
-		given(regulatoryIngestionService.createFramework(FRAMEWORK_REQUEST)).willThrow(notFound(problem));
+		given(regulatoryFrameworkService.createFramework(FRAMEWORK_REQUEST)).willThrow(notFound(problem));
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/frameworks")
@@ -409,7 +417,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postFrameworkWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		given(regulatoryIngestionService.createFramework(FRAMEWORK_REQUEST))
+		given(regulatoryFrameworkService.createFramework(FRAMEWORK_REQUEST))
 			.willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.post()
@@ -426,14 +434,14 @@ class AdminConsoleServiceControllerTest {
 		assertThat(mvc.delete().uri("/api/dashboard/frameworks/{id}", FRAMEWORK_ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryIngestionService).should().deleteFramework(FRAMEWORK_ID);
+		then(regulatoryFrameworkService).should().deleteFramework(FRAMEWORK_ID);
 	}
 
 	@Test
 	void deleteFrameworkWithFilesReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Framework " + FRAMEWORK_ID
 				+ " has files. Delete them first.\"}";
-		willThrow(conflict(problem)).given(regulatoryIngestionService).deleteFramework(FRAMEWORK_ID);
+		willThrow(conflict(problem)).given(regulatoryFrameworkService).deleteFramework(FRAMEWORK_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/frameworks/{id}", FRAMEWORK_ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -445,7 +453,7 @@ class AdminConsoleServiceControllerTest {
 	void deleteFrameworkWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Framework " + FRAMEWORK_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryIngestionService).deleteFramework(FRAMEWORK_ID);
+		willThrow(notFound(problem)).given(regulatoryFrameworkService).deleteFramework(FRAMEWORK_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/frameworks/{id}", FRAMEWORK_ID)).hasStatus(HttpStatus.NOT_FOUND)
 			.bodyText()
@@ -455,7 +463,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteFrameworkWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/frameworks/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -467,7 +475,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryApiService).should().updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
+		then(regulatoryAuthorityService).should().updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
 	}
 
 	@Test
@@ -480,7 +488,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"name\":\"must not be blank\","
 					+ "\"jurisdiction\":\"size must be between 0 and 255\",\"enabled\":\"must not be null\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -490,13 +498,13 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(AUTHORITY_UPDATE_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryAuthorityService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putAuthorityWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Authority " + ID + " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryApiService).updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
+		willThrow(notFound(problem)).given(regulatoryAuthorityService).updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/authorities/{id}", ID)
@@ -511,7 +519,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void putAuthorityWithADuplicateNameReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"An authority named 'EBA' already exists\"}";
-		willThrow(conflict(problem)).given(regulatoryApiService).updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
+		willThrow(conflict(problem)).given(regulatoryAuthorityService).updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/authorities/{id}", ID)
@@ -525,7 +533,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void putAuthorityWhenTheRegulatoryApiIsUnreachableReturnsBadGateway() {
-		willThrow(new RestClientException("The regulatory API is unavailable")).given(regulatoryApiService)
+		willThrow(new RestClientException("The regulatory API is unavailable")).given(regulatoryAuthorityService)
 			.updateAuthority(ID, AUTHORITY_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -546,7 +554,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryApiService).should().updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
+		then(regulatoryFrameworkService).should().updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
 	}
 
 	@Test
@@ -556,7 +564,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"name\":\"DORA\",\"enabled\":true}"))
 			.hasStatus(HttpStatus.NO_CONTENT);
-		then(regulatoryApiService).should()
+		then(regulatoryFrameworkService).should()
 			.updateFramework(FRAMEWORK_ID, new RegulatoryFrameworkUpdateRequestDto("DORA", null, null, true));
 	}
 
@@ -570,7 +578,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"name\":\"must not be blank\","
 					+ "\"citation\":\"size must be between 0 and 255\",\"enabled\":\"must not be null\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -580,14 +588,15 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(FRAMEWORK_UPDATE_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFrameworkService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putFrameworkWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Framework " + FRAMEWORK_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryApiService).updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
+		willThrow(notFound(problem)).given(regulatoryFrameworkService)
+			.updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/frameworks/{id}", FRAMEWORK_ID)
@@ -603,7 +612,8 @@ class AdminConsoleServiceControllerTest {
 	void putFrameworkWithADuplicateNameReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,"
 				+ "\"detail\":\"A framework named 'Digital Operational Resilience Act' already exists\"}";
-		willThrow(conflict(problem)).given(regulatoryApiService).updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
+		willThrow(conflict(problem)).given(regulatoryFrameworkService)
+			.updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/frameworks/{id}", FRAMEWORK_ID)
@@ -617,7 +627,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void putFrameworkWhenTheRegulatoryApiFailsReturnsBadGateway() {
-		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryApiService)
+		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryFrameworkService)
 			.updateFramework(FRAMEWORK_ID, FRAMEWORK_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -631,7 +641,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postFileCreatesItAndReturnsItsLocation() {
-		given(regulatoryIngestionService.createFile(FILE_REQUEST)).willReturn(FILE_ID);
+		given(regulatoryFileService.createFile(FILE_REQUEST)).willReturn(FILE_ID);
 
 		assertThat(mvc.post().uri("/api/dashboard/files").contentType(MediaType.APPLICATION_JSON).content(FILE_BODY))
 			.hasStatus(HttpStatus.CREATED)
@@ -650,14 +660,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"frameworkId\":\"must not be null\","
 					+ "\"title\":\"must not be blank\",\"versionLabel\":\"size must be between 0 and 255\"}}");
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postFileForAnUnknownFrameworkReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Framework " + FRAMEWORK_ID
 				+ " not found\"}";
-		given(regulatoryIngestionService.createFile(FILE_REQUEST)).willThrow(notFound(problem));
+		given(regulatoryFileService.createFile(FILE_REQUEST)).willThrow(notFound(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/files").contentType(MediaType.APPLICATION_JSON).content(FILE_BODY))
 			.hasStatus(HttpStatus.NOT_FOUND)
@@ -668,7 +678,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postFileWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		given(regulatoryIngestionService.createFile(FILE_REQUEST))
+		given(regulatoryFileService.createFile(FILE_REQUEST))
 			.willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.post().uri("/api/dashboard/files").contentType(MediaType.APPLICATION_JSON).content(FILE_BODY))
@@ -686,7 +696,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryApiService).should().updateFile(FILE_ID, FILE_UPDATE_REQUEST);
+		then(regulatoryFileService).should().updateFile(FILE_ID, FILE_UPDATE_REQUEST);
 	}
 
 	@Test
@@ -696,7 +706,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"title\":\"DORA\"}"))
 			.hasStatus(HttpStatus.NO_CONTENT);
-		then(regulatoryApiService).should()
+		then(regulatoryFileService).should()
 			.updateFile(FILE_ID, new RegulatoryFileUpdateRequestDto("DORA", null, null, null));
 	}
 
@@ -710,7 +720,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"title\":\"must not be blank\","
 					+ "\"versionLabel\":\"size must be between 0 and 255\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -720,13 +730,13 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(FILE_UPDATE_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putFileWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"File " + FILE_ID + " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryApiService).updateFile(FILE_ID, FILE_UPDATE_REQUEST);
+		willThrow(notFound(problem)).given(regulatoryFileService).updateFile(FILE_ID, FILE_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/files/{id}", FILE_ID)
@@ -740,7 +750,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void putFileWhenTheRegulatoryApiFailsReturnsBadGateway() {
-		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryApiService)
+		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryFileService)
 			.updateFile(FILE_ID, FILE_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -754,7 +764,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void putFileWhenTheRegulatoryApiIsUnreachableReturnsBadGateway() {
-		willThrow(new RestClientException("The regulatory API is unavailable")).given(regulatoryApiService)
+		willThrow(new RestClientException("The regulatory API is unavailable")).given(regulatoryFileService)
 			.updateFile(FILE_ID, FILE_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -771,14 +781,14 @@ class AdminConsoleServiceControllerTest {
 		assertThat(mvc.delete().uri("/api/dashboard/files/{id}", FILE_ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryIngestionService).should().deleteFile(FILE_ID);
+		then(regulatoryFileService).should().deleteFile(FILE_ID);
 	}
 
 	@Test
 	void deleteFileWithRequirementsReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"File " + FILE_ID
 				+ " has requirements. Delete them first.\"}";
-		willThrow(conflict(problem)).given(regulatoryIngestionService).deleteFile(FILE_ID);
+		willThrow(conflict(problem)).given(regulatoryFileService).deleteFile(FILE_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/files/{id}", FILE_ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -789,12 +799,12 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteFileWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/files/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postRequirementCreatesItAndReturnsItsLocation() {
-		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willReturn(REQUIREMENT_ID);
+		given(regulatoryRequirementService.createRequirement(REQUIREMENT_REQUEST)).willReturn(REQUIREMENT_ID);
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/requirements")
@@ -808,7 +818,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postRequirementWithoutAParentCreatesATopLevelRequirement() {
-		given(regulatoryIngestionService
+		given(regulatoryRequirementService
 			.createRequirement(new RegulatoryRequirementRequestDto(FILE_ID, null, "Art. 5", null, null)))
 			.willReturn(REQUIREMENT_ID);
 
@@ -830,14 +840,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"fileId\":\"must not be null\","
 					+ "\"provisionRef\":\"must not be blank\",\"heading\":\"size must be between 0 and 255\"}}");
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postRequirementWithAParentInAnotherFileReturnsTheBadRequestUnchanged() {
 		String problem = "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Parent requirement "
 				+ PARENT_REQUIREMENT_ID + " is not in file " + FILE_ID + "\"}";
-		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST))
+		given(regulatoryRequirementService.createRequirement(REQUIREMENT_REQUEST))
 			.willThrow(clientError(HttpStatus.BAD_REQUEST, "Bad Request", problem));
 
 		assertThat(mvc.post()
@@ -853,7 +863,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void postRequirementForAnUnknownFileReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"File " + FILE_ID + " not found\"}";
-		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willThrow(notFound(problem));
+		given(regulatoryRequirementService.createRequirement(REQUIREMENT_REQUEST)).willThrow(notFound(problem));
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/requirements")
@@ -869,7 +879,7 @@ class AdminConsoleServiceControllerTest {
 	void postRequirementWithADuplicateProvisionReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A requirement with provision "
 				+ "reference 'Art. 5(2)' already exists in file " + FILE_ID + "\"}";
-		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST)).willThrow(conflict(problem));
+		given(regulatoryRequirementService.createRequirement(REQUIREMENT_REQUEST)).willThrow(conflict(problem));
 
 		assertThat(mvc.post()
 			.uri("/api/dashboard/requirements")
@@ -883,7 +893,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postRequirementWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		given(regulatoryIngestionService.createRequirement(REQUIREMENT_REQUEST))
+		given(regulatoryRequirementService.createRequirement(REQUIREMENT_REQUEST))
 			.willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.post()
@@ -904,7 +914,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(regulatoryApiService).should().updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
+		then(regulatoryRequirementService).should().updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
 	}
 
 	@Test
@@ -914,7 +924,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"provisionRef\":\"Art. 5\"}"))
 			.hasStatus(HttpStatus.NO_CONTENT);
-		then(regulatoryApiService).should()
+		then(regulatoryRequirementService).should()
 			.updateRequirement(REQUIREMENT_ID, new RegulatoryRequirementUpdateRequestDto("Art. 5", null, null));
 	}
 
@@ -928,7 +938,7 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"provisionRef\":\"must not be blank\","
 					+ "\"heading\":\"size must be between 0 and 255\"}}");
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -938,14 +948,14 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(REQUIREMENT_UPDATE_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(regulatoryRequirementService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putRequirementWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Requirement " + REQUIREMENT_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(regulatoryApiService)
+		willThrow(notFound(problem)).given(regulatoryRequirementService)
 			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -962,7 +972,7 @@ class AdminConsoleServiceControllerTest {
 	void putRequirementWithADuplicateProvisionReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"A requirement with provision "
 				+ "reference 'Art. 5(2)' already exists in file " + FILE_ID + "\"}";
-		willThrow(conflict(problem)).given(regulatoryApiService)
+		willThrow(conflict(problem)).given(regulatoryRequirementService)
 			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -977,7 +987,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void putRequirementWhenTheRegulatoryApiFailsReturnsBadGateway() {
-		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryApiService)
+		willThrow(new RestClientException("The regulatory API returned 500")).given(regulatoryRequirementService)
 			.updateRequirement(REQUIREMENT_ID, REQUIREMENT_UPDATE_REQUEST);
 
 		assertThat(mvc.put()
@@ -1056,7 +1066,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postControlGroupCreatesItAndReturnsItsLocation() {
-		given(controlApiService
+		given(controlGroupService
 			.createControlGroup(new ControlGroupRequestDto(PARENT_GROUP_ID, "AC-1", "Policy and Procedures")))
 			.willReturn(GROUP_ID);
 
@@ -1077,14 +1087,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"groupRef\":\"must not be blank\","
 					+ "\"title\":\"size must be between 0 and 255\"}}");
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlGroupService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postControlGroupWithADuplicateRefReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,"
 				+ "\"detail\":\"A control group with ref 'AC-1' already exists\"}";
-		given(controlApiService.createControlGroup(any())).willThrow(conflict(problem));
+		given(controlGroupService.createControlGroup(any())).willThrow(conflict(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/control-groups").contentType(MediaType.APPLICATION_JSON).content(GROUP_BODY))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -1097,7 +1107,7 @@ class AdminConsoleServiceControllerTest {
 	void postControlGroupWithAnUnknownParentReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control group " + PARENT_GROUP_ID
 				+ " not found\"}";
-		given(controlApiService.createControlGroup(any())).willThrow(notFound(problem));
+		given(controlGroupService.createControlGroup(any())).willThrow(notFound(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/control-groups").contentType(MediaType.APPLICATION_JSON).content(GROUP_BODY))
 			.hasStatus(HttpStatus.NOT_FOUND)
@@ -1107,7 +1117,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postControlGroupWhenTheControlApiFailsReturnsBadGateway() {
-		given(controlApiService.createControlGroup(any()))
+		given(controlGroupService.createControlGroup(any()))
 			.willThrow(new RestClientException("The control API is unavailable"));
 
 		assertThat(mvc.post().uri("/api/dashboard/control-groups").contentType(MediaType.APPLICATION_JSON).content(GROUP_BODY))
@@ -1125,7 +1135,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlApiService).should()
+		then(controlGroupService).should()
 			.updateControlGroup(GROUP_ID, new ControlGroupUpdateRequestDto(null, "AC", "Access Control"));
 	}
 
@@ -1139,14 +1149,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"groupRef\":\"must not be blank\","
 					+ "\"title\":\"must not be blank\"}}");
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlGroupService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putControlGroupWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control group " + GROUP_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(controlApiService).updateControlGroup(any(), any());
+		willThrow(notFound(problem)).given(controlGroupService).updateControlGroup(any(), any());
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/control-groups/{id}", GROUP_ID)
@@ -1164,7 +1174,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"groupRef\":\"AC\",\"title\":\"Access Control\"}"))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlGroupService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -1172,14 +1182,14 @@ class AdminConsoleServiceControllerTest {
 		assertThat(mvc.delete().uri("/api/dashboard/control-groups/{id}", GROUP_ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlApiService).should().deleteControlGroup(GROUP_ID);
+		then(controlGroupService).should().deleteControlGroup(GROUP_ID);
 	}
 
 	@Test
 	void deleteControlGroupWithChildrenReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"Control group " + GROUP_ID
 				+ " still has child groups or controls\"}";
-		willThrow(conflict(problem)).given(controlApiService).deleteControlGroup(GROUP_ID);
+		willThrow(conflict(problem)).given(controlGroupService).deleteControlGroup(GROUP_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/control-groups/{id}", GROUP_ID)).hasStatus(HttpStatus.CONFLICT)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -1190,12 +1200,12 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteControlGroupWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/control-groups/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlGroupService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postControlCreatesItAndReturnsItsLocation() {
-		given(controlApiService.createControl(CONTROL_REQUEST)).willReturn(CONTROL_ID);
+		given(controlService.createControl(CONTROL_REQUEST)).willReturn(CONTROL_ID);
 
 		assertThat(mvc.post().uri("/api/dashboard/controls").contentType(MediaType.APPLICATION_JSON).content(CONTROL_BODY))
 			.hasStatus(HttpStatus.CREATED)
@@ -1206,7 +1216,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postControlWithOnlyTheRequiredFieldsCreatesIt() {
-		given(controlApiService.createControl(new ControlRequestDto(null, null, "AC-2", "Account Management", null)))
+		given(controlService.createControl(new ControlRequestDto(null, null, "AC-2", "Account Management", null)))
 			.willReturn(CONTROL_ID);
 
 		assertThat(mvc.post()
@@ -1227,14 +1237,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"controlRef\":\"size must be between 0 and 255\","
 					+ "\"title\":\"must not be blank\"}}");
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postControlWithADuplicateRefReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,"
 				+ "\"detail\":\"A control with ref 'AC-2(1)' already exists\"}";
-		given(controlApiService.createControl(CONTROL_REQUEST)).willThrow(conflict(problem));
+		given(controlService.createControl(CONTROL_REQUEST)).willThrow(conflict(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/controls").contentType(MediaType.APPLICATION_JSON).content(CONTROL_BODY))
 			.hasStatus(HttpStatus.CONFLICT)
@@ -1247,7 +1257,7 @@ class AdminConsoleServiceControllerTest {
 	void postControlWithAnUnknownParentReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control " + PARENT_CONTROL_ID
 				+ " not found\"}";
-		given(controlApiService.createControl(CONTROL_REQUEST)).willThrow(notFound(problem));
+		given(controlService.createControl(CONTROL_REQUEST)).willThrow(notFound(problem));
 
 		assertThat(mvc.post().uri("/api/dashboard/controls").contentType(MediaType.APPLICATION_JSON).content(CONTROL_BODY))
 			.hasStatus(HttpStatus.NOT_FOUND)
@@ -1257,7 +1267,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void postControlWhenTheControlApiReturnsAServerErrorReturnsBadGateway() {
-		given(controlApiService.createControl(CONTROL_REQUEST))
+		given(controlService.createControl(CONTROL_REQUEST))
 			.willThrow(new RestClientException("The control API returned 500"));
 
 		assertThat(mvc.post().uri("/api/dashboard/controls").contentType(MediaType.APPLICATION_JSON).content(CONTROL_BODY))
@@ -1275,7 +1285,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlApiService).should()
+		then(controlService).should()
 			.updateControl(CONTROL_ID, new ControlUpdateRequestDto(GROUP_ID, PARENT_CONTROL_ID, "AC-2(1)",
 					"Automated Account Management", "Support the management..."));
 	}
@@ -1290,14 +1300,14 @@ class AdminConsoleServiceControllerTest {
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"controlRef\":\"must not be blank\","
 					+ "\"title\":\"must not be blank\"}}");
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putControlWithADuplicateRefReturnsTheConflictUnchanged() {
 		String problem = "{\"title\":\"Conflict\",\"status\":409,"
 				+ "\"detail\":\"A control with ref 'AC-2(1)' already exists\"}";
-		willThrow(conflict(problem)).given(controlApiService).updateControl(any(), any());
+		willThrow(conflict(problem)).given(controlService).updateControl(any(), any());
 
 		assertThat(mvc.put()
 			.uri("/api/dashboard/controls/{id}", CONTROL_ID)
@@ -1315,7 +1325,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(CONTROL_BODY))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlApiService).shouldHaveNoInteractions();
+		then(controlService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -1490,7 +1500,7 @@ class AdminConsoleServiceControllerTest {
 			.hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlMappingApiService).should()
+		then(mappingService).should()
 			.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto("Now covers it"));
 	}
 
@@ -1498,14 +1508,14 @@ class AdminConsoleServiceControllerTest {
 	void putMappingWithoutABodyReturnsBadRequest() {
 		assertThat(mvc.put().uri("/api/dashboard/mappings/{id}", MAPPING_ID).contentType(MediaType.APPLICATION_JSON))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlMappingApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void putMappingWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control mapping " + MAPPING_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(controlMappingApiService)
+		willThrow(notFound(problem)).given(mappingService)
 			.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto(null));
 
 		assertThat(mvc.put()
@@ -1524,7 +1534,7 @@ class AdminConsoleServiceControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"rationale\":\"Now covers it\"}"))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlMappingApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -1532,14 +1542,14 @@ class AdminConsoleServiceControllerTest {
 		assertThat(mvc.delete().uri("/api/dashboard/mappings/{id}", MAPPING_ID)).hasStatus(HttpStatus.NO_CONTENT)
 			.body()
 			.isEmpty();
-		then(controlMappingApiService).should().deleteMapping(MAPPING_ID);
+		then(mappingService).should().deleteMapping(MAPPING_ID);
 	}
 
 	@Test
 	void deleteMappingWithAnUnknownIdReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"Control mapping " + MAPPING_ID
 				+ " not found\"}";
-		willThrow(notFound(problem)).given(controlMappingApiService).deleteMapping(MAPPING_ID);
+		willThrow(notFound(problem)).given(mappingService).deleteMapping(MAPPING_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/mappings/{id}", MAPPING_ID)).hasStatus(HttpStatus.NOT_FOUND)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -1549,7 +1559,7 @@ class AdminConsoleServiceControllerTest {
 
 	@Test
 	void deleteMappingWhenTheControlMappingApiIsUnreachableReturnsBadGateway() {
-		willThrow(new RestClientException("The control mapping API is unavailable")).given(controlMappingApiService)
+		willThrow(new RestClientException("The control mapping API is unavailable")).given(mappingService)
 			.deleteMapping(MAPPING_ID);
 
 		assertThat(mvc.delete().uri("/api/dashboard/mappings/{id}", MAPPING_ID)).hasStatus(HttpStatus.BAD_GATEWAY)
@@ -1560,7 +1570,7 @@ class AdminConsoleServiceControllerTest {
 	@Test
 	void deleteMappingWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.delete().uri("/api/dashboard/mappings/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST);
-		then(controlMappingApiService).shouldHaveNoInteractions();
+		then(mappingService).shouldHaveNoInteractions();
 	}
 
 	private static HttpClientErrorException notFound(String problem) {

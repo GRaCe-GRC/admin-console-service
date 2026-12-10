@@ -17,8 +17,7 @@ class RegulatoryFrameworkMapperTest {
 	void toIngestionRequestCopiesTheFieldsAndAddsCreatedBy() {
 		RegulatoryIngestionFrameworkRequestDto request = RegulatoryFrameworkMapper.toIngestionRequest(
 				new RegulatoryFrameworkRequestDto(AUTHORITY_ID, "Digital Operational Resilience Act", "DORA",
-						"Regulation (EU) 2022/2554"),
-				"admin-console");
+						"Regulation (EU) 2022/2554"));
 
 		assertThat(request).isEqualTo(new RegulatoryIngestionFrameworkRequestDto(AUTHORITY_ID,
 				"Digital Operational Resilience Act", "DORA", "Regulation (EU) 2022/2554", "admin-console"));

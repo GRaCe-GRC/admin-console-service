@@ -7,13 +7,16 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileContentRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileContentResponseDto;
+import io.github.gracegrc.adminconsoleservice.domain.service.ControlGroupService;
+import io.github.gracegrc.adminconsoleservice.domain.service.ControlService;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
 import io.github.gracegrc.adminconsoleservice.domain.service.MappingService;
-import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
-import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
-import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
-import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
-import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryAuthorityService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryFileService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryFrameworkService;
+import io.github.gracegrc.adminconsoleservice.domain.service.RegulatoryRequirementService;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -49,19 +52,25 @@ class AdminConsoleServiceControllerFileContentTest {
 	private MockMvcTester mvc;
 
 	@MockitoBean
-	private RegulatoryIngestionService regulatoryIngestionService;
-
-	@MockitoBean
-	private RegulatoryApiService regulatoryApiService;
-
-	@MockitoBean
 	private DashboardService dashboardService;
 
 	@MockitoBean
-	private ControlMappingApiService controlMappingApiService;
+	private RegulatoryAuthorityService regulatoryAuthorityService;
 
 	@MockitoBean
-	private ControlApiService controlApiService;
+	private RegulatoryFrameworkService regulatoryFrameworkService;
+
+	@MockitoBean
+	private RegulatoryFileService regulatoryFileService;
+
+	@MockitoBean
+	private RegulatoryRequirementService regulatoryRequirementService;
+
+	@MockitoBean
+	private ControlGroupService controlGroupService;
+
+	@MockitoBean
+	private ControlService controlService;
 
 	@MockitoBean
 	private MappingService mappingService;
@@ -74,11 +83,13 @@ class AdminConsoleServiceControllerFileContentTest {
 	void postPassesTheFileToTheIngestionServiceAndReturnsNoContent() throws Exception {
 		assertThat(upload()).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
 
-		ArgumentCaptor<MultipartFile> file = ArgumentCaptor.forClass(MultipartFile.class);
-		then(regulatoryIngestionService).should().storeFileContent(eq(ID), file.capture());
-		assertThat(file.getValue().getOriginalFilename()).isEqualTo("dora.pdf");
-		assertThat(file.getValue().getContentType()).isEqualTo("application/pdf");
-		assertThat(file.getValue().getBytes()).isEqualTo(PDF);
+		ArgumentCaptor<RegulatoryFileContentRequestDto> request = ArgumentCaptor
+			.forClass(RegulatoryFileContentRequestDto.class);
+		then(regulatoryFileService).should().storeFileContent(eq(ID), request.capture());
+		MultipartFile file = request.getValue().file();
+		assertThat(file.getOriginalFilename()).isEqualTo("dora.pdf");
+		assertThat(file.getContentType()).isEqualTo("application/pdf");
+		assertThat(file.getBytes()).isEqualTo(PDF);
 	}
 
 	@Test
@@ -87,7 +98,7 @@ class AdminConsoleServiceControllerFileContentTest {
 			.hasStatus(HttpStatus.BAD_REQUEST)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"status\":400,\"errors\":{\"file\":\"must not be null\"}}");
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -96,14 +107,14 @@ class AdminConsoleServiceControllerFileContentTest {
 			.uri("/api/dashboard/files/{id}/content", ID)
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{}")).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	void postWithAMalformedIdReturnsBadRequest() {
 		assertThat(mvc.post().uri("/api/dashboard/files/not-a-uuid/content").multipart().file(FILE))
 			.hasStatus(HttpStatus.BAD_REQUEST);
-		then(regulatoryIngestionService).shouldHaveNoInteractions();
+		then(regulatoryFileService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -140,7 +151,7 @@ class AdminConsoleServiceControllerFileContentTest {
 	@Test
 	void postOverTheMultipartLimitReturnsContentTooLargeWithTheConfiguredLimit() {
 		willThrow(new MaxUploadSizeExceededException(DataSize.ofMegabytes(50).toBytes()))
-			.given(regulatoryIngestionService)
+			.given(regulatoryFileService)
 			.storeFileContent(eq(ID), any());
 
 		assertThat(upload()).hasStatus(HttpStatus.CONTENT_TOO_LARGE)
@@ -156,7 +167,7 @@ class AdminConsoleServiceControllerFileContentTest {
 		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
 		willThrow(HttpServerErrorException.create(HttpStatus.BAD_GATEWAY, "Bad Gateway", headers,
 				problem.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))
-			.given(regulatoryIngestionService)
+			.given(regulatoryFileService)
 			.storeFileContent(eq(ID), any());
 
 		assertThat(upload()).hasStatus(HttpStatus.BAD_GATEWAY)
@@ -166,7 +177,7 @@ class AdminConsoleServiceControllerFileContentTest {
 
 	@Test
 	void postWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryIngestionService)
+		willThrow(new ResourceAccessException("Connection refused")).given(regulatoryFileService)
 			.storeFileContent(eq(ID), any());
 
 		assertThat(upload()).hasStatus(HttpStatus.BAD_GATEWAY)
@@ -182,8 +193,8 @@ class AdminConsoleServiceControllerFileContentTest {
 		headers.setETag("\"" + SHA256 + "\"");
 		headers.set(HttpHeaders.CONTENT_DISPOSITION,
 				"attachment; filename=\"Verordnung ueber DORA.pdf\"; filename*=UTF-8''Verordnung%20%C3%BCber%20DORA.pdf");
-		given(regulatoryIngestionService.findFileContent(ID))
-			.willReturn(new RegulatoryIngestionFileContentResponseDto(new ByteArrayInputStream(PDF), headers));
+		given(regulatoryFileService.findFileContent(ID))
+			.willReturn(new RegulatoryFileContentResponseDto(new ByteArrayInputStream(PDF), headers));
 
 		assertThat(mvc.get().uri("/api/dashboard/files/{id}/content", ID)).hasStatusOk()
 			.hasContentType(MediaType.APPLICATION_PDF)
@@ -198,7 +209,7 @@ class AdminConsoleServiceControllerFileContentTest {
 	@Test
 	void getOfAFileWithoutContentReturnsTheNotFoundUnchanged() {
 		String problem = "{\"title\":\"Not Found\",\"status\":404,\"detail\":\"File " + ID + " has no content.\"}";
-		given(regulatoryIngestionService.findFileContent(ID)).willThrow(clientError(HttpStatus.NOT_FOUND, problem));
+		given(regulatoryFileService.findFileContent(ID)).willThrow(clientError(HttpStatus.NOT_FOUND, problem));
 
 		assertThat(mvc.get().uri("/api/dashboard/files/{id}/content", ID)).hasStatus(HttpStatus.NOT_FOUND)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -208,7 +219,7 @@ class AdminConsoleServiceControllerFileContentTest {
 
 	@Test
 	void getWhenTheIngestionServiceIsUnreachableReturnsBadGateway() {
-		given(regulatoryIngestionService.findFileContent(ID)).willThrow(new ResourceAccessException("Connection refused"));
+		given(regulatoryFileService.findFileContent(ID)).willThrow(new ResourceAccessException("Connection refused"));
 
 		assertThat(mvc.get().uri("/api/dashboard/files/{id}/content", ID)).hasStatus(HttpStatus.BAD_GATEWAY)
 			.bodyJson()
@@ -216,7 +227,7 @@ class AdminConsoleServiceControllerFileContentTest {
 	}
 
 	private void assertClientErrorIsReturnedUnchanged(HttpStatus status, String problem) {
-		willThrow(clientError(status, problem)).given(regulatoryIngestionService).storeFileContent(eq(ID), any());
+		willThrow(clientError(status, problem)).given(regulatoryFileService).storeFileContent(eq(ID), any());
 
 		assertThat(upload()).hasStatus(status)
 			.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
