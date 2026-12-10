@@ -146,12 +146,16 @@ Control API, and control mappings from the Control Mapping API, in
       files: [ { id, title, sourceUrl, versionLabel, publicationDate, ingestionStatus, contentType,
         sizeBytes, originalFileName, storedAt, createdAt, createdBy, coverage,
         requirements: [ { id, provisionRef, heading, text, createdAt, createdBy,
-          mappedControls: [ { mappingId, controlId, controlRef, title, rationale } ],
+          status, reviewedBy, reviewedAt, reviewComment,
+          mappedControls: [ { mappingId, controlId, controlRef, title, rationale,
+            status, reviewedBy, reviewedAt, reviewComment } ],
           children: [ requirement ] } ] } ] } ] } ],
   controlGroups: [ { id, groupRef, title, createdAt, createdBy,
     controls: [ { id, controlRef, title, statement, createdAt, createdBy,
+      status, reviewedBy, reviewedAt, reviewComment,
       mappedRequirements: [ { mappingId, requirementId, provisionRef, heading, fileId, fileTitle,
-        frameworkId, frameworkName, authorityId, authorityName, rationale } ],
+        frameworkId, frameworkName, authorityId, authorityName, rationale,
+        status, reviewedBy, reviewedAt, reviewComment } ],
       enhancements: [ control ] } ],
     children: [ group ] } ],
   ungroupedControls: [ control ] }
@@ -160,9 +164,15 @@ Control API, and control mappings from the Control Mapping API, in
 - Requirements are nested under their parent, control groups under their parent group, and
   enhancements under the control they enhance (they do not appear again at the top level).
   `ungroupedControls` holds the top-level controls without a group.
-- `coverage` is `{mapped, total}`: `total` counts the lowest-level provisions of the file
-  (requirements that are no other requirement's parent) and `mapped` how many of them have at least
-  one mapping. A framework's coverage adds up its files; an empty file or framework has `{0, 0}`.
+- `status` is the expert review of a requirement, a control or a mapping (on `mappedControls` and
+  `mappedRequirements` it is the mapping's): `PENDING`, `APPROVED` or `REJECTED`; a status this
+  service does not know yet is `UNKNOWN`. `reviewedBy`, `reviewedAt` and `reviewComment` describe the
+  latest review and are `null` until the first one.
+- `coverage` is `{mapped, total}` and counts approved content only: `total` counts the `APPROVED`
+  lowest-level provisions of the file (requirements that are no other requirement's parent, whatever
+  their status) and `mapped` how many of them have at least one `APPROVED` mapping to an `APPROVED`
+  control. Pending and rejected requirements, mappings and controls are listed but never counted. A
+  framework's coverage adds up its files; an empty file or framework has `{0, 0}`.
 - `ingestionStatus` is `AWAITING_CONTENT` (no original yet), `STORED` or `INGESTED`; a status this
   service does not know yet is `UNKNOWN`. `contentType`, `sizeBytes` (bytes), `originalFileName` and
   `storedAt` describe the original and are `null` until it is uploaded.

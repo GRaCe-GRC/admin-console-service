@@ -17,6 +17,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -82,7 +83,7 @@ public final class DashboardMapper {
 		Map<UUID, List<DashboardRequirement>> requirementTreesByFile = requirementTreesByFile(requirements,
 				mappedControlsByRequirement);
 		Map<UUID, DashboardCoverage> coverageByFile = coverageByFile(requirements,
-				mappedControlsByRequirement.keySet());
+				approvedMappedRequirementIds(placedMappings, controlById));
 		Map<UUID, List<DashboardFile>> filesByFramework = mapValues(
 				groupedBy(files.stream().filter(file -> file.frameworkId() != null),
 						RegulatoryIngestionFileResponseDto::frameworkId, FILE_ORDER),
@@ -144,7 +145,7 @@ public final class DashboardMapper {
 				references.putIfAbsent(requirement.id(),
 						new DashboardMappedRequirement(null, requirement.id(), requirement.provisionRef(),
 								requirement.heading(), file.id(), file.title(), framework.id(), framework.name(),
-								authority.id(), authority.name(), null));
+								authority.id(), authority.name(), null, null, null, null, null));
 			}
 		}
 		return references;
@@ -174,6 +175,19 @@ public final class DashboardMapper {
 						.toList())));
 	}
 
+	private static Set<UUID> approvedMappedRequirementIds(List<ControlMappingApiMappingResponseDto> placedMappings,
+			Map<UUID, ControlApiControlResponseDto> controlById) {
+		return placedMappings.stream()
+			.filter(mapping -> isApproved(mapping.status())
+					&& isApproved(controlById.get(mapping.controlId()).status()))
+			.map(ControlMappingApiMappingResponseDto::requirementId)
+			.collect(Collectors.toSet());
+	}
+
+	private static boolean isApproved(UpstreamReviewStatus status) {
+		return status == UpstreamReviewStatus.APPROVED;
+	}
+
 	private static Map<UUID, List<DashboardRequirement>> requirementTreesByFile(
 			List<RegulatoryIngestionRequirementResponseDto> requirements,
 			Map<UUID, List<DashboardMappedControl>> mappedControlsByRequirement) {
@@ -192,7 +206,7 @@ public final class DashboardMapper {
 	}
 
 	private static Map<UUID, DashboardCoverage> coverageByFile(
-			List<RegulatoryIngestionRequirementResponseDto> requirements, Set<UUID> mappedRequirementIds) {
+			List<RegulatoryIngestionRequirementResponseDto> requirements, Set<UUID> approvedMappedRequirementIds) {
 		Set<UUID> requirementIds = requirements.stream()
 			.map(RegulatoryIngestionRequirementResponseDto::id)
 			.collect(Collectors.toSet());
@@ -203,10 +217,14 @@ public final class DashboardMapper {
 		return requirements.stream()
 			.filter(requirement -> requirement.fileId() != null && !parentIds.contains(requirement.id()))
 			.collect(Collectors.groupingBy(RegulatoryIngestionRequirementResponseDto::fileId,
-					Collectors.collectingAndThen(Collectors.toList(),
-							leaves -> new DashboardCoverage(
-									(int) leaves.stream().filter(leaf -> mappedRequirementIds.contains(leaf.id())).count(),
-									leaves.size()))));
+					Collectors.collectingAndThen(Collectors.toList(), leaves -> {
+						List<RegulatoryIngestionRequirementResponseDto> approvedLeaves = leaves.stream()
+							.filter(leaf -> isApproved(leaf.status()))
+							.toList();
+						return new DashboardCoverage((int) approvedLeaves.stream()
+							.filter(leaf -> approvedMappedRequirementIds.contains(leaf.id()))
+							.count(), approvedLeaves.size());
+					})));
 	}
 
 	private static DashboardAuthority toAuthority(RegulatoryIngestionAuthorityResponseDto authority,
@@ -239,7 +257,8 @@ public final class DashboardMapper {
 			Map<UUID, List<DashboardMappedControl>> mappedControlsByRequirement) {
 		return new DashboardRequirement(requirement.id(), requirement.provisionRef(), requirement.heading(),
 				requirement.text(), requirement.createdAt(), requirement.createdBy(),
-				children(mappedControlsByRequirement, requirement.id()),
+				ReviewMapper.toReviewStatus(requirement.status()), requirement.reviewedBy(), requirement.reviewedAt(),
+				requirement.reviewComment(), children(mappedControlsByRequirement, requirement.id()),
 				children(requirementsByParent, requirement.id()).stream()
 					.map(child -> toRequirement(child, requirementsByParent, mappedControlsByRequirement))
 					.toList());
@@ -248,14 +267,17 @@ public final class DashboardMapper {
 	private static DashboardMappedControl toMappedControl(ControlMappingApiMappingResponseDto mapping,
 			ControlApiControlResponseDto control) {
 		return new DashboardMappedControl(mapping.id(), control.id(), control.controlRef(), control.title(),
-				mapping.rationale());
+				mapping.rationale(), ReviewMapper.toReviewStatus(mapping.status()), mapping.reviewedBy(),
+				mapping.reviewedAt(), mapping.reviewComment());
 	}
 
 	private static DashboardMappedRequirement toMappedRequirement(ControlMappingApiMappingResponseDto mapping,
 			DashboardMappedRequirement reference) {
 		return new DashboardMappedRequirement(mapping.id(), reference.requirementId(), reference.provisionRef(),
 				reference.heading(), reference.fileId(), reference.fileTitle(), reference.frameworkId(),
-				reference.frameworkName(), reference.authorityId(), reference.authorityName(), mapping.rationale());
+				reference.frameworkName(), reference.authorityId(), reference.authorityName(), mapping.rationale(),
+				ReviewMapper.toReviewStatus(mapping.status()), mapping.reviewedBy(), mapping.reviewedAt(),
+				mapping.reviewComment());
 	}
 
 	private static DashboardControlGroup toGroup(ControlApiControlGroupResponseDto group,
@@ -272,7 +294,9 @@ public final class DashboardMapper {
 			Map<UUID, List<ControlApiControlResponseDto>> enhancementsByParent,
 			Map<UUID, List<DashboardMappedRequirement>> mappedRequirementsByControl) {
 		return new DashboardControl(control.id(), control.controlRef(), control.title(), control.statement(),
-				control.createdAt(), control.createdBy(), children(mappedRequirementsByControl, control.id()),
+				control.createdAt(), control.createdBy(), ReviewMapper.toReviewStatus(control.status()),
+				control.reviewedBy(), control.reviewedAt(), control.reviewComment(),
+				children(mappedRequirementsByControl, control.id()),
 				children(enhancementsByParent, control.id()).stream()
 					.map(enhancement -> toControl(enhancement, enhancementsByParent, mappedRequirementsByControl))
 					.toList());

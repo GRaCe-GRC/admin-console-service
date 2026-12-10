@@ -11,6 +11,10 @@ public record DashboardRequirement(
 		String text,
 		Instant createdAt,
 		String createdBy,
+		ReviewStatus status,
+		String reviewedBy,
+		Instant reviewedAt,
+		String reviewComment,
 		List<DashboardMappedControl> mappedControls,
 		List<DashboardRequirement> children) {
 }

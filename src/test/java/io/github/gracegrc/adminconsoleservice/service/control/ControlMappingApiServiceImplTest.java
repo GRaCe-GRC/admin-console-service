@@ -8,6 +8,7 @@ import io.github.gracegrc.adminconsoleservice.boot.client.ControlMappingApiClien
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -45,7 +46,8 @@ class ControlMappingApiServiceImplTest {
 	@Test
 	void findAllMappingsReturnsTheMappingsFromTheClient() {
 		List<ControlMappingApiMappingResponseDto> mappings = List.of(new ControlMappingApiMappingResponseDto(
-				UUID.randomUUID(), REQUIREMENT_ID, UUID.randomUUID(), null, Instant.parse("2026-10-01T10:15:30Z"), "me"));
+				UUID.randomUUID(), REQUIREMENT_ID, UUID.randomUUID(), null, Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 		given(controlMappingApiClient.findAllMappings()).willReturn(mappings);
 
 		assertThat(controlMappingApiService.findAllMappings()).isEqualTo(mappings);
@@ -54,7 +56,8 @@ class ControlMappingApiServiceImplTest {
 	@Test
 	void findMappingsByRequirementIdReturnsTheRequirementsMappingsFromTheClient() {
 		List<ControlMappingApiMappingResponseDto> mappings = List.of(new ControlMappingApiMappingResponseDto(MAPPING_ID,
-				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me"));
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 		given(controlMappingApiClient.findMappingsByRequirementId(REQUIREMENT_ID)).willReturn(mappings);
 
 		assertThat(controlMappingApiService.findMappingsByRequirementId(REQUIREMENT_ID)).isEqualTo(mappings);
@@ -63,7 +66,8 @@ class ControlMappingApiServiceImplTest {
 	@Test
 	void findMappingsByControlIdReturnsTheControlsMappingsFromTheClient() {
 		List<ControlMappingApiMappingResponseDto> mappings = List.of(new ControlMappingApiMappingResponseDto(MAPPING_ID,
-				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me"));
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 		given(controlMappingApiClient.findMappingsByControlId(CONTROL_ID)).willReturn(mappings);
 
 		assertThat(controlMappingApiService.findMappingsByControlId(CONTROL_ID)).isEqualTo(mappings);

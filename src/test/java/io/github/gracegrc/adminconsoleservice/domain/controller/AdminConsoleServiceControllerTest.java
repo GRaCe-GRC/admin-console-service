@@ -31,6 +31,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.service.ControlGroupService;
@@ -179,10 +180,12 @@ class AdminConsoleServiceControllerTest {
 		UUID controlId = UUID.fromString("80910213-4d5e-4f60-b172-8d9e0f1a2b3c");
 		UUID mappingId = UUID.fromString("7f809102-3c4d-4e5f-a061-7c8d9e0f1a2b");
 		Instant createdAt = Instant.parse("2026-10-01T10:15:30Z");
+		Instant reviewedAt = Instant.parse("2026-10-02T09:00:00Z");
 		DashboardControl control = new DashboardControl(controlId, "AC-2", "Account Management",
-				null, createdAt, "me",
+				null, createdAt, "me", ReviewStatus.APPROVED, "admin-console", reviewedAt, "Fine",
 				List.of(new DashboardMappedRequirement(mappingId, requirementId, "Art. 5", "Governance", fileId,
-						"DORA text", frameworkId, "DORA", ID, "EBA", "Covers it")),
+						"DORA text", frameworkId, "DORA", ID, "EBA", "Covers it", ReviewStatus.PENDING, null, null,
+						null)),
 				List.of());
 		given(dashboardService.retrieveDashboard()).willReturn(new DashboardResponseDto(
 				List.of(new DashboardAuthority(ID, "EBA", "EU", true, createdAt, "admin-console",
@@ -193,9 +196,11 @@ class AdminConsoleServiceControllerTest {
 										1024L, "dora.pdf", createdAt, createdAt, "admin-console",
 										new DashboardCoverage(1, 1),
 										List.of(new DashboardRequirement(requirementId, "Art. 5", "Governance",
-												null, createdAt, "admin-console",
+												null, createdAt, "admin-console", ReviewStatus.REJECTED,
+												"admin-console", reviewedAt, "Not a requirement",
 												List.of(new DashboardMappedControl(mappingId, controlId, "AC-2",
-														"Account Management", "Covers it")),
+														"Account Management", "Covers it", ReviewStatus.PENDING,
+														null, null, null)),
 												List.of())))))))),
 				List.of(new DashboardControlGroup(groupId, "AC", "Access Control", createdAt, "me",
 						List.of(control), List.of())),
@@ -209,13 +214,19 @@ class AdminConsoleServiceControllerTest {
 					+ "\"contentType\":\"application/pdf\",\"sizeBytes\":1024,\"originalFileName\":\"dora.pdf\","
 					+ "\"storedAt\":\"2026-10-01T10:15:30Z\",\"coverage\":{\"mapped\":1,\"total\":1},"
 					+ "\"requirements\":[{\"id\":\"" + requirementId + "\",\"provisionRef\":\"Art. 5\","
+					+ "\"status\":\"REJECTED\",\"reviewedBy\":\"admin-console\","
+					+ "\"reviewedAt\":\"2026-10-02T09:00:00Z\",\"reviewComment\":\"Not a requirement\","
 					+ "\"mappedControls\":[{\"mappingId\":\"" + mappingId + "\",\"controlId\":\"" + controlId + "\","
-					+ "\"controlRef\":\"AC-2\",\"title\":\"Account Management\",\"rationale\":\"Covers it\"}],"
+					+ "\"controlRef\":\"AC-2\",\"title\":\"Account Management\",\"rationale\":\"Covers it\","
+					+ "\"status\":\"PENDING\",\"reviewedBy\":null,\"reviewedAt\":null,\"reviewComment\":null}],"
 					+ "\"children\":[]}]}]}]}],"
 					+ "\"controlGroups\":[{\"id\":\"" + groupId + "\",\"groupRef\":\"AC\",\"controls\":[{"
-					+ "\"id\":\"" + controlId + "\",\"controlRef\":\"AC-2\",\"mappedRequirements\":[{"
+					+ "\"id\":\"" + controlId + "\",\"controlRef\":\"AC-2\",\"status\":\"APPROVED\","
+					+ "\"reviewedBy\":\"admin-console\",\"reviewedAt\":\"2026-10-02T09:00:00Z\","
+					+ "\"reviewComment\":\"Fine\",\"mappedRequirements\":[{"
 					+ "\"mappingId\":\"" + mappingId + "\",\"requirementId\":\"" + requirementId + "\","
-					+ "\"fileTitle\":\"DORA text\",\"frameworkName\":\"DORA\",\"authorityName\":\"EBA\"}],"
+					+ "\"fileTitle\":\"DORA text\",\"frameworkName\":\"DORA\",\"authorityName\":\"EBA\","
+					+ "\"status\":\"PENDING\"}],"
 					+ "\"enhancements\":[]}],\"children\":[]}],"
 					+ "\"ungroupedControls\":[]}");
 	}

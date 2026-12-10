@@ -16,6 +16,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -147,7 +148,8 @@ class RegulatoryIngestionServiceImplTest {
 	@Test
 	void findAllRequirementsReturnsTheRequirementsFromTheClient() {
 		List<RegulatoryIngestionRequirementResponseDto> requirements = List.of(new RegulatoryIngestionRequirementResponseDto(
-				UUID.randomUUID(), ID, null, "Art. 5", null, null, CREATED_AT, "admin-console"));
+				UUID.randomUUID(), ID, null, "Art. 5", null, null, CREATED_AT, "admin-console",
+				UpstreamReviewStatus.APPROVED, null, null, null));
 		given(regulatoryIngestionServiceClient.findAllRequirements()).willReturn(requirements);
 
 		assertThat(regulatoryIngestionService.findAllRequirements()).isEqualTo(requirements);

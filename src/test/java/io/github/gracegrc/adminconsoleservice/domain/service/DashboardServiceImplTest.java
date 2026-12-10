@@ -18,6 +18,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -239,7 +240,7 @@ class DashboardServiceImplTest {
 			RegulatoryIngestionRequirementResponseDto parent, String provisionRef) {
 		return new RegulatoryIngestionRequirementResponseDto(UUID.randomUUID(), file.id(),
 				parent == null ? null : parent.id(), provisionRef, provisionRef + " heading", provisionRef + " text",
-				CREATED_AT, "admin-console");
+				CREATED_AT, "admin-console", UpstreamReviewStatus.APPROVED, null, null, null);
 	}
 
 	private static ControlApiControlGroupResponseDto group(ControlApiControlGroupResponseDto parent, String groupRef) {
@@ -251,12 +252,12 @@ class DashboardServiceImplTest {
 			ControlApiControlResponseDto parent, String controlRef) {
 		return new ControlApiControlResponseDto(UUID.randomUUID(), group == null ? null : group.id(),
 				parent == null ? null : parent.id(), controlRef, controlRef + " title", controlRef + " statement",
-				CREATED_AT, "me");
+				CREATED_AT, "me", UpstreamReviewStatus.APPROVED, null, null, null);
 	}
 
 	private static ControlMappingApiMappingResponseDto mapping(UUID requirementId, UUID controlId) {
 		return new ControlMappingApiMappingResponseDto(UUID.randomUUID(), requirementId, controlId, "Because",
-				CREATED_AT, "me");
+				CREATED_AT, "me", UpstreamReviewStatus.APPROVED, null, null, null);
 	}
 
 }
