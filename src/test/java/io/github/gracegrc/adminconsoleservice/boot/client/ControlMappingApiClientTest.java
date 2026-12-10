@@ -14,6 +14,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import io.github.gracegrc.adminconsoleservice.boot.ControlMappingApiConfig;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.io.IOException;
@@ -89,6 +90,55 @@ class ControlMappingApiClientTest {
 		assertThat(client.findMappingsByRequirementId(REQUIREMENT_ID))
 			.containsExactly(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, null,
 					Instant.parse("2026-10-01T10:15:30Z"), "me", UpstreamReviewStatus.PENDING, null, null, null));
+	}
+
+	@Test
+	void findMappingByIdReturnsTheMapping() {
+		server.expect(requestTo(URL + "/" + MAPPING_ID))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess("{\"id\":\"" + MAPPING_ID + "\",\"requirementId\":\"" + REQUIREMENT_ID
+					+ "\",\"controlId\":\"" + CONTROL_ID + "\",\"rationale\":null,\"status\":\"PENDING\","
+					+ "\"createdAt\":\"2026-10-01T10:15:30Z\",\"createdBy\":\"me\"}", MediaType.APPLICATION_JSON));
+
+		assertThat(client.findMappingById(MAPPING_ID)).isEqualTo(new ControlMappingApiMappingResponseDto(MAPPING_ID,
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.PENDING, null, null, null));
+	}
+
+	@Test
+	void findMappingByIdForAnUnknownIdKeepsTheNotFound() {
+		String problem = "{\"status\":404,\"detail\":\"Control mapping " + MAPPING_ID + " not found\"}";
+		server.expect(requestTo(URL + "/" + MAPPING_ID))
+			.andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem));
+
+		assertThatThrownBy(() -> client.findMappingById(MAPPING_ID))
+			.isInstanceOfSatisfying(HttpClientErrorException.class, ex -> {
+				assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+				assertThat(ex.getResponseBodyAsString()).isEqualTo(problem);
+			});
+	}
+
+	@Test
+	void reviewMappingPutsTheReview() {
+		server.expect(requestTo(URL + "/" + MAPPING_ID + "/review"))
+			.andExpect(method(HttpMethod.PUT))
+			.andExpect(content().json(
+					"{\"status\":\"APPROVED\",\"reviewedBy\":\"admin-console\",\"comment\":\"Checked\"}", true))
+			.andRespond(withSuccess("{\"id\":\"" + MAPPING_ID + "\",\"status\":\"APPROVED\"}",
+					MediaType.APPLICATION_JSON));
+
+		client.reviewMapping(MAPPING_ID,
+				new ControlMappingApiMappingReviewRequestDto(UpstreamReviewStatus.APPROVED, "admin-console", "Checked"));
+	}
+
+	@Test
+	void reviewMappingWhenTheApiFailsThrowsItsStatus() {
+		server.expect(requestTo(URL + "/" + MAPPING_ID + "/review")).andRespond(withServerError());
+
+		assertThatThrownBy(() -> client.reviewMapping(MAPPING_ID,
+				new ControlMappingApiMappingReviewRequestDto(UpstreamReviewStatus.REJECTED, "admin-console", null)))
+			.isExactlyInstanceOf(RestClientException.class)
+			.hasMessage("The control mapping API returned 500");
 	}
 
 	@Test

@@ -10,6 +10,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
@@ -120,6 +121,16 @@ class ControlApiServiceImplTest {
 		controlApiService.deleteControl(CONTROL_ID);
 
 		then(controlApiClient).should().deleteControl(CONTROL_ID);
+	}
+
+	@Test
+	void reviewControlPassesTheRequestToTheClient() {
+		ControlApiControlReviewRequestDto request = new ControlApiControlReviewRequestDto(UpstreamReviewStatus.REJECTED,
+				"admin-console", null);
+
+		controlApiService.reviewControl(CONTROL_ID, request);
+
+		then(controlApiClient).should().reviewControl(CONTROL_ID, request);
 	}
 
 }

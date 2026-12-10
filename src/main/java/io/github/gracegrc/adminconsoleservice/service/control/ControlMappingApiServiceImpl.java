@@ -3,6 +3,7 @@ package io.github.gracegrc.adminconsoleservice.service.control;
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlMappingApiClient;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +29,11 @@ public class ControlMappingApiServiceImpl implements ControlMappingApiService {
 	}
 
 	@Override
+	public ControlMappingApiMappingResponseDto findMappingById(UUID id) {
+		return controlMappingApiClient.findMappingById(id);
+	}
+
+	@Override
 	public List<ControlMappingApiMappingResponseDto> findMappingsByRequirementId(UUID requirementId) {
 		return controlMappingApiClient.findMappingsByRequirementId(requirementId);
 	}
@@ -40,6 +46,11 @@ public class ControlMappingApiServiceImpl implements ControlMappingApiService {
 	@Override
 	public void updateMapping(UUID id, ControlMappingApiMappingUpdateRequestDto request) {
 		controlMappingApiClient.updateMapping(id, request);
+	}
+
+	@Override
+	public void reviewMapping(UUID id, ControlMappingApiMappingReviewRequestDto request) {
+		controlMappingApiClient.reviewMapping(id, request);
 	}
 
 	@Override

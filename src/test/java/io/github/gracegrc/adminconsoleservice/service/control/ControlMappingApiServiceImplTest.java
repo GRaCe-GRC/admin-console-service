@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.then;
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlMappingApiClient;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import java.time.Instant;
@@ -87,6 +88,26 @@ class ControlMappingApiServiceImplTest {
 		controlMappingApiService.deleteMapping(MAPPING_ID);
 
 		then(controlMappingApiClient).should().deleteMapping(MAPPING_ID);
+	}
+
+	@Test
+	void findMappingByIdReturnsTheMappingFromTheClient() {
+		ControlMappingApiMappingResponseDto mapping = new ControlMappingApiMappingResponseDto(MAPPING_ID,
+				REQUIREMENT_ID, CONTROL_ID, null, Instant.parse("2026-10-01T10:15:30Z"), "me",
+				UpstreamReviewStatus.PENDING, null, null, null);
+		given(controlMappingApiClient.findMappingById(MAPPING_ID)).willReturn(mapping);
+
+		assertThat(controlMappingApiService.findMappingById(MAPPING_ID)).isEqualTo(mapping);
+	}
+
+	@Test
+	void reviewMappingPassesTheRequestToTheClient() {
+		ControlMappingApiMappingReviewRequestDto request = new ControlMappingApiMappingReviewRequestDto(
+				UpstreamReviewStatus.APPROVED, "admin-console", "Checked");
+
+		controlMappingApiService.reviewMapping(MAPPING_ID, request);
+
+		then(controlMappingApiClient).should().reviewMapping(MAPPING_ID, request);
 	}
 
 }

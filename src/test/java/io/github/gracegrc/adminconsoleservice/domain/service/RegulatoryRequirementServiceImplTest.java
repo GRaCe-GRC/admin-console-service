@@ -8,8 +8,12 @@ import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.util.UUID;
@@ -69,6 +73,16 @@ class RegulatoryRequirementServiceImplTest {
 		regulatoryRequirementService.updateRequirement(ID, UPDATE_REQUEST);
 
 		then(regulatoryApiService).should().updateRequirement(ID, CALLED_SERVICE_UPDATE_REQUEST);
+	}
+
+	@Test
+	void reviewRequirementSendsTheReviewToTheRegulatoryApiWithReviewedByAdminConsole() {
+		regulatoryRequirementService.reviewRequirement(ID, new ReviewRequestDto(ReviewStatus.REJECTED, "Not one"));
+
+		then(regulatoryApiService).should()
+			.reviewRequirement(ID, new RegulatoryApiRequirementReviewRequestDto(UpstreamReviewStatus.REJECTED,
+					"admin-console", "Not one"));
+		then(regulatoryIngestionService).shouldHaveNoInteractions();
 	}
 
 	private static HttpClientErrorException notFound() {

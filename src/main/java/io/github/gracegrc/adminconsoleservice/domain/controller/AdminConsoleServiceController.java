@@ -17,6 +17,7 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFramewo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.service.ControlGroupService;
 import io.github.gracegrc.adminconsoleservice.domain.service.ControlService;
 import io.github.gracegrc.adminconsoleservice.domain.service.DashboardService;
@@ -168,6 +169,12 @@ public class AdminConsoleServiceController {
 		regulatoryRequirementService.updateRequirement(id, request);
 	}
 
+	@PutMapping("/requirements/{id}/review")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void reviewRequirement(@PathVariable UUID id, @Valid @RequestBody ReviewRequestDto request) {
+		regulatoryRequirementService.reviewRequirement(id, request);
+	}
+
 	@DeleteMapping("/requirements/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteRequirement(@PathVariable UUID id) {
@@ -206,6 +213,12 @@ public class AdminConsoleServiceController {
 		controlService.updateControl(id, request);
 	}
 
+	@PutMapping("/controls/{id}/review")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void reviewControl(@PathVariable UUID id, @Valid @RequestBody ReviewRequestDto request) {
+		controlService.reviewControl(id, request);
+	}
+
 	@DeleteMapping("/controls/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deleteControl(@PathVariable UUID id) {
@@ -223,6 +236,12 @@ public class AdminConsoleServiceController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void updateMapping(@PathVariable UUID id, @Valid @RequestBody ControlMappingUpdateRequestDto request) {
 		mappingService.updateMapping(id, request);
+	}
+
+	@PutMapping("/mappings/{id}/review")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void reviewMapping(@PathVariable UUID id, @Valid @RequestBody ReviewRequestDto request) {
+		mappingService.reviewMapping(id, request);
 	}
 
 	@DeleteMapping("/mappings/{id}")

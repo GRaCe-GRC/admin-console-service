@@ -56,18 +56,22 @@ Endpoints are shaped around the admin console screens, not the domain.
 | `GET /api/dashboard/files/{id}/content` | | `200` with the PDF |
 | `POST /api/dashboard/requirements` | `fileId`, `parentRequirementId` (optional), `provisionRef`, `heading` (optional), `text` (optional) | `201`, empty body, `Location` header (`/api/dashboard/requirements/{id}`) |
 | `PUT /api/dashboard/requirements/{id}` | `provisionRef`, `heading` (optional), `text` (optional) | `204`, empty body |
+| `PUT /api/dashboard/requirements/{id}/review` | `status`, `comment` (optional) | `204`, empty body |
 | `DELETE /api/dashboard/requirements/{id}` | | `204`, empty body |
 | `POST /api/dashboard/control-groups` | `parentGroupId` (optional), `groupRef`, `title` | `201`, empty body, `Location` header (`/api/dashboard/control-groups/{id}`) |
 | `PUT /api/dashboard/control-groups/{id}` | `parentGroupId` (optional), `groupRef`, `title` | `204`, empty body |
 | `DELETE /api/dashboard/control-groups/{id}` | | `204`, empty body |
 | `POST /api/dashboard/controls` | `groupId` (optional), `parentControlId` (optional), `controlRef`, `title`, `statement` (optional) | `201`, empty body, `Location` header (`/api/dashboard/controls/{id}`) |
 | `PUT /api/dashboard/controls/{id}` | `groupId` (optional), `parentControlId` (optional), `controlRef`, `title`, `statement` (optional) | `204`, empty body |
+| `PUT /api/dashboard/controls/{id}/review` | `status`, `comment` (optional) | `204`, empty body |
 | `DELETE /api/dashboard/controls/{id}` | | `204`, empty body |
 | `POST /api/dashboard/mappings` | `requirementId`, `controlId`, `rationale` (optional) | `201`, empty body, `Location` header (`/api/dashboard/mappings/{id}`) |
 | `PUT /api/dashboard/mappings/{id}` | `rationale` | `204`, empty body |
+| `PUT /api/dashboard/mappings/{id}/review` | `status`, `comment` (optional) | `204`, empty body |
 | `DELETE /api/dashboard/mappings/{id}` | | `204`, empty body |
 
 New authorities, frameworks, files, requirements and mappings get `createdBy = admin-console` until authentication exists.
+Reviews are described under [Expert review](#expert-review).
 Creates and deletes go through the ingestion service; edits (`PUT`) go to the Regulatory API
 directly. A `PUT` replaces every editable field: an optional field left out of the body (for
 example a framework's `citation` or a file's `sourceUrl`) is cleared; `enabled` is required. `publicationDate` is a date (`YYYY-MM-DD`). Deleting a file that
@@ -134,6 +138,30 @@ or `?controlId=<id>`). When there is at least one, the response is `409` and not
 Otherwise the requirement is deleted through the ingestion service and the control through the
 Control API, and their `404` and `409` answers are returned unchanged. When the Control Mapping API
 fails or cannot be reached, the response is `502` and nothing is deleted.
+
+### Expert review
+Requirements, controls and mappings are reviewed with `PUT .../{id}/review` and a body of `status`
+(`PENDING`, `APPROVED` or `REJECTED`) and an optional `comment` (up to 2000 characters). Any status
+can change to any other one: approve, reject, or send back to `PENDING` (reopen). This service adds
+`reviewedBy = admin-console` (until authentication exists) and calls the owning API's review endpoint
+directly, as edits do: Regulatory API `PUT /api/v1/requirements/{id}/review`, Control API
+`PUT /api/v1/controls/{id}/review` and Control Mapping API `PUT /api/v1/control-mappings/{id}/review`.
+The review goes through `domain/service` (`RegulatoryRequirementService`, `ControlService`,
+`MappingService`); a `PUT` edit never changes the status or the review fields. The UI reloads
+`GET /api/dashboard` after the `204`.
+
+A mapping can be approved only when its requirement and its control are both `APPROVED`. Before
+approving one, `MappingService` reads the mapping (`GET /api/v1/control-mappings/{id}`), then its
+requirement (Regulatory API) and its control (Control API) in parallel. Rejecting or reopening a
+mapping has no precondition, and nothing cascades: rejecting a requirement or a control leaves its
+mappings as they are (they stop counting in `coverage`).
+
+| Status | When |
+|---|---|
+| `400` | No `status`, an unknown `status` (`errors.status`: `must be one of PENDING, APPROVED, REJECTED`) or a `comment` longer than 2000 characters (checked here) |
+| `404` | Unknown requirement, control or mapping (the called API's problem details, unchanged) |
+| `409` | The status would not change, for example `Control {id} is already APPROVED.` (unchanged); approving a mapping whose requirement or control is not `APPROVED`: `Mapping {id} needs an approved requirement and control. Approve them first.` |
+| `502` | A called API fails or cannot be reached |
 
 `GET /api/dashboard` reads seven unfiltered lists in parallel (on virtual threads): authorities,
 frameworks, files and requirements from the ingestion service, control groups and controls from the
@@ -230,6 +258,12 @@ curl -s -i -H 'Content-Type: application/json' \
 curl -s -i -X PUT -H 'Content-Type: application/json' -d '{"rationale":"Covers the requirement in full"}' \
   http://localhost:8082/api/dashboard/mappings/<mapping id>
 curl -s -i -X DELETE http://localhost:8082/api/dashboard/mappings/<mapping id>
+curl -s -i -X PUT -H 'Content-Type: application/json' -d '{"status":"APPROVED","comment":"Checked against the text"}' \
+  http://localhost:8082/api/dashboard/requirements/<requirement id>/review
+curl -s -i -X PUT -H 'Content-Type: application/json' -d '{"status":"REJECTED"}' \
+  http://localhost:8082/api/dashboard/controls/<control id>/review
+curl -s -i -X PUT -H 'Content-Type: application/json' -d '{"status":"PENDING","comment":"Reopened"}' \
+  http://localhost:8082/api/dashboard/mappings/<mapping id>/review
 ```
 
 ## Package layout
@@ -241,7 +275,7 @@ Under `io.github.gracegrc.adminconsoleservice`:
 | `boot/client` | One HTTP client per called service (`RegulatoryIngestionServiceClient`, `RegulatoryApiClient`, `ControlApiClient`, `ControlMappingApiClient`) |
 | `domain/controller` | `AdminConsoleServiceController` and `ApiExceptionHandler` |
 | `domain/service` | One service per screen resource (`DashboardService`, `RegulatoryAuthorityService`, `RegulatoryFrameworkService`, `RegulatoryFileService`, `RegulatoryRequirementService`, `ControlGroupService`, `ControlService`, `MappingService`): all coordination and business rules |
-| `domain/mapper` | Mapping between this service's DTOs and the called services' DTOs, including `createdBy`/`storedBy = admin-console`, and the dashboard assembly (`DashboardMapper`) |
+| `domain/mapper` | Mapping between this service's DTOs and the called services' DTOs, including `createdBy`/`storedBy`/`reviewedBy = admin-console`, and the dashboard assembly (`DashboardMapper`) |
 | `domain/model` | This service's DTOs and exceptions |
 | `service/regulatory`, `service/control` | One thin service per called system (`RegulatoryIngestionService`, `RegulatoryApiService`, `ControlApiService`, `ControlMappingApiService`) that delegates to its client |
 | `service/model/dto` | The called services' request and response DTOs |

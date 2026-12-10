@@ -2,19 +2,28 @@ package io.github.gracegrc.adminconsoleservice.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ReviewStatus;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
+import io.github.gracegrc.adminconsoleservice.domain.model.exception.MappingNeedsApprovedContentException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiRequirementResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.UpstreamReviewStatus;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
@@ -33,6 +42,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -234,6 +246,121 @@ class MappingServiceImplTest {
 		willThrow(notFound).given(controlApiService).deleteControl(CONTROL_ID);
 
 		assertThatThrownBy(() -> mappingService.deleteControl(CONTROL_ID)).isSameAs(notFound);
+	}
+
+	@Test
+	void reviewMappingApprovesItWhenTheRequirementAndTheControlAreApproved() {
+		given(controlMappingApiService.findMappingById(MAPPING_ID)).willReturn(mapping(UpstreamReviewStatus.PENDING));
+		given(regulatoryApiService.findRequirementById(REQUIREMENT_ID))
+			.willReturn(requirement(UpstreamReviewStatus.APPROVED));
+		given(controlApiService.findControlById(CONTROL_ID)).willReturn(control(UpstreamReviewStatus.APPROVED));
+
+		mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.APPROVED, "Checked"));
+
+		then(controlMappingApiService).should()
+			.reviewMapping(MAPPING_ID, new ControlMappingApiMappingReviewRequestDto(UpstreamReviewStatus.APPROVED,
+					"admin-console", "Checked"));
+	}
+
+	@Test
+	void reviewMappingLooksUpTheRequirementAndTheControlInParallelOnTheExecutor() {
+		CountDownLatch bothStarted = new CountDownLatch(2);
+		Set<Thread> threads = ConcurrentHashMap.newKeySet();
+		given(controlMappingApiService.findMappingById(MAPPING_ID)).willReturn(mapping(UpstreamReviewStatus.PENDING));
+		given(regulatoryApiService.findRequirementById(REQUIREMENT_ID)).willAnswer(invocation -> {
+			awaitTheOther(bothStarted, threads);
+			return requirement(UpstreamReviewStatus.APPROVED);
+		});
+		given(controlApiService.findControlById(CONTROL_ID)).willAnswer(invocation -> {
+			awaitTheOther(bothStarted, threads);
+			return control(UpstreamReviewStatus.APPROVED);
+		});
+
+		mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.APPROVED, null));
+
+		assertThat(threads).hasSize(2).doesNotContain(Thread.currentThread()).allMatch(Thread::isVirtual);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "PENDING, APPROVED", "REJECTED, APPROVED", "APPROVED, PENDING", "APPROVED, REJECTED",
+			"UNKNOWN, APPROVED", "APPROVED, UNKNOWN", "PENDING, REJECTED" })
+	void reviewMappingRefusesToApproveItUnlessTheRequirementAndTheControlAreApproved(
+			UpstreamReviewStatus requirementStatus, UpstreamReviewStatus controlStatus) {
+		given(controlMappingApiService.findMappingById(MAPPING_ID)).willReturn(mapping(UpstreamReviewStatus.PENDING));
+		given(regulatoryApiService.findRequirementById(REQUIREMENT_ID)).willReturn(requirement(requirementStatus));
+		given(controlApiService.findControlById(CONTROL_ID)).willReturn(control(controlStatus));
+
+		assertThatThrownBy(
+				() -> mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.APPROVED, null)))
+			.isInstanceOf(MappingNeedsApprovedContentException.class)
+			.hasMessage("Mapping " + MAPPING_ID + " needs an approved requirement and control. Approve them first.");
+		then(controlMappingApiService).should(never()).reviewMapping(any(), any());
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = ReviewStatus.class, names = { "REJECTED", "PENDING" })
+	void reviewMappingRejectsOrReopensItWithoutLookingUpAnything(ReviewStatus status) {
+		mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(status, "Why"));
+
+		then(controlMappingApiService).should()
+			.reviewMapping(MAPPING_ID, new ControlMappingApiMappingReviewRequestDto(
+					UpstreamReviewStatus.valueOf(status.name()), "admin-console", "Why"));
+		then(controlMappingApiService).shouldHaveNoMoreInteractions();
+		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(controlApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void reviewMappingWithAnUnknownIdThrowsTheNotFoundAndLooksUpNothingElse() {
+		HttpClientErrorException notFound = notFound("Control mapping " + MAPPING_ID + " not found");
+		given(controlMappingApiService.findMappingById(MAPPING_ID)).willThrow(notFound);
+
+		assertThatThrownBy(
+				() -> mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.APPROVED, null)))
+			.isSameAs(notFound);
+		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(controlApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void reviewMappingWhenTheRequirementIsGoneThrowsItsNotFoundAndReviewsNothing() {
+		HttpClientErrorException notFound = notFound("Requirement " + REQUIREMENT_ID + " not found");
+		given(controlMappingApiService.findMappingById(MAPPING_ID)).willReturn(mapping(UpstreamReviewStatus.PENDING));
+		given(regulatoryApiService.findRequirementById(REQUIREMENT_ID)).willThrow(notFound);
+		lenient().when(controlApiService.findControlById(CONTROL_ID)).thenReturn(control(UpstreamReviewStatus.APPROVED));
+
+		assertThatThrownBy(
+				() -> mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.APPROVED, null)))
+			.isInstanceOf(CompletionException.class)
+			.cause()
+			.isSameAs(notFound);
+		then(controlMappingApiService).should(never()).reviewMapping(any(), any());
+	}
+
+	@Test
+	void reviewMappingThrowsWhatTheControlMappingApiThrows() {
+		HttpClientErrorException conflict = HttpClientErrorException.create(HttpStatus.CONFLICT, "Conflict", null,
+				new byte[0], null);
+		willThrow(conflict).given(controlMappingApiService).reviewMapping(any(), any());
+
+		assertThatThrownBy(
+				() -> mappingService.reviewMapping(MAPPING_ID, new ReviewRequestDto(ReviewStatus.REJECTED, null)))
+			.isSameAs(conflict);
+	}
+
+	private static ControlMappingApiMappingResponseDto mapping(UpstreamReviewStatus status) {
+		return new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, "Covers it",
+				Instant.parse("2026-10-01T10:15:30Z"), "admin-console", status, null, null, null);
+	}
+
+	private static RegulatoryApiRequirementResponseDto requirement(UpstreamReviewStatus status) {
+		return new RegulatoryApiRequirementResponseDto(REQUIREMENT_ID, UUID.randomUUID(), null, "Art. 5", null, null,
+				Instant.parse("2026-10-01T10:15:30Z"), "admin-console", status, null, null, null);
+	}
+
+	private static ControlApiControlResponseDto control(UpstreamReviewStatus status) {
+		return new ControlApiControlResponseDto(CONTROL_ID, null, null, "AC-2", "Account Management", null,
+				Instant.parse("2026-10-01T10:15:30Z"), "admin-console", status, null, null, null);
 	}
 
 	private static Object awaitTheOther(CountDownLatch bothStarted, Set<Thread> threads) throws InterruptedException {

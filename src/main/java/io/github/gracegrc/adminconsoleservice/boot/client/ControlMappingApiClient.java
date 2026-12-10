@@ -2,6 +2,7 @@ package io.github.gracegrc.adminconsoleservice.boot.client;
 
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingReviewRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import java.net.URI;
 import java.util.List;
@@ -44,6 +45,13 @@ public class ControlMappingApiClient {
 			}));
 	}
 
+	public ControlMappingApiMappingResponseDto findMappingById(UUID id) {
+		return call(() -> controlMappingApiRestClient.get()
+			.uri(CONTROL_MAPPINGS_PATH + "/{id}", id)
+			.retrieve()
+			.body(ControlMappingApiMappingResponseDto.class));
+	}
+
 	public List<ControlMappingApiMappingResponseDto> findMappingsByRequirementId(UUID requirementId) {
 		return findMappingsBy("requirementId", requirementId);
 	}
@@ -55,6 +63,14 @@ public class ControlMappingApiClient {
 	public void updateMapping(UUID id, ControlMappingApiMappingUpdateRequestDto request) {
 		call(() -> controlMappingApiRestClient.put()
 			.uri(CONTROL_MAPPINGS_PATH + "/{id}", id)
+			.body(request)
+			.retrieve()
+			.toBodilessEntity());
+	}
+
+	public void reviewMapping(UUID id, ControlMappingApiMappingReviewRequestDto request) {
+		call(() -> controlMappingApiRestClient.put()
+			.uri(CONTROL_MAPPINGS_PATH + "/{id}/review", id)
 			.body(request)
 			.retrieve()
 			.toBodilessEntity());
