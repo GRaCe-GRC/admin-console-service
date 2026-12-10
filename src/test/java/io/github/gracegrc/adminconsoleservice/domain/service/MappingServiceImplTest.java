@@ -7,11 +7,14 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlMappingApiService;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryApiService;
 import io.github.gracegrc.adminconsoleservice.service.regulatory.RegulatoryIngestionService;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +50,9 @@ class MappingServiceImplTest {
 	private static final ControlMappingRequestDto REQUEST = new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID,
 			"Covers it");
 
+	private static final ControlMappingApiMappingRequestDto API_REQUEST = new ControlMappingApiMappingRequestDto(
+			REQUIREMENT_ID, CONTROL_ID, "Covers it", "admin-console");
+
 	private static final List<ControlMappingApiMappingResponseDto> MAPPINGS = List
 		.of(new ControlMappingApiMappingResponseDto(MAPPING_ID, REQUIREMENT_ID, CONTROL_ID, "Covers it",
 				Instant.parse("2026-10-01T10:15:30Z"), "admin-console"));
@@ -81,7 +87,7 @@ class MappingServiceImplTest {
 
 	@Test
 	void createMappingLooksUpTheRequirementAndTheControlThenCreatesIt() {
-		given(controlMappingApiService.createMapping(REQUEST)).willReturn(MAPPING_ID);
+		given(controlMappingApiService.createMapping(API_REQUEST)).willReturn(MAPPING_ID);
 
 		assertThat(mappingService.createMapping(REQUEST)).isEqualTo(MAPPING_ID);
 		then(regulatoryApiService).should().findRequirementById(REQUIREMENT_ID);
@@ -95,7 +101,7 @@ class MappingServiceImplTest {
 		given(regulatoryApiService.findRequirementById(REQUIREMENT_ID))
 			.willAnswer(invocation -> awaitTheOther(bothStarted, threads));
 		given(controlApiService.findControlById(CONTROL_ID)).willAnswer(invocation -> awaitTheOther(bothStarted, threads));
-		given(controlMappingApiService.createMapping(REQUEST)).willReturn(MAPPING_ID);
+		given(controlMappingApiService.createMapping(API_REQUEST)).willReturn(MAPPING_ID);
 
 		assertThat(mappingService.createMapping(REQUEST)).isEqualTo(MAPPING_ID);
 		assertThat(threads).hasSize(2).doesNotContain(Thread.currentThread()).allMatch(Thread::isVirtual);
@@ -132,6 +138,33 @@ class MappingServiceImplTest {
 			.cause()
 			.isSameAs(unavailable);
 		then(controlMappingApiService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	void updateMappingSendsTheRationaleToTheControlMappingApi() {
+		mappingService.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto("Covers it in full"));
+
+		then(controlMappingApiService).should()
+			.updateMapping(MAPPING_ID, new ControlMappingApiMappingUpdateRequestDto("Covers it in full"));
+	}
+
+	@Test
+	void updateMappingWithAnUnknownIdThrowsTheNotFound() {
+		HttpClientErrorException notFound = notFound("Mapping " + MAPPING_ID + " not found");
+		willThrow(notFound).given(controlMappingApiService)
+			.updateMapping(MAPPING_ID, new ControlMappingApiMappingUpdateRequestDto(null));
+
+		assertThatThrownBy(() -> mappingService.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto(null)))
+			.isSameAs(notFound);
+	}
+
+	@Test
+	void deleteMappingDeletesItThroughTheControlMappingApi() {
+		mappingService.deleteMapping(MAPPING_ID);
+
+		then(controlMappingApiService).should().deleteMapping(MAPPING_ID);
+		then(regulatoryApiService).shouldHaveNoInteractions();
+		then(controlApiService).shouldHaveNoInteractions();
 	}
 
 	@Test

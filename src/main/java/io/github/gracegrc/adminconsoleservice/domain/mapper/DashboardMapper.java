@@ -10,10 +10,10 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedCo
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
@@ -29,9 +29,9 @@ import java.util.stream.Stream;
 
 public final class DashboardMapper {
 
-	private static final Comparator<RegulatoryAuthorityResponseDto> AUTHORITY_ORDER = Comparator
-		.comparing(RegulatoryAuthorityResponseDto::name)
-		.thenComparing(RegulatoryAuthorityResponseDto::id);
+	private static final Comparator<RegulatoryIngestionAuthorityResponseDto> AUTHORITY_ORDER = Comparator
+		.comparing(RegulatoryIngestionAuthorityResponseDto::name)
+		.thenComparing(RegulatoryIngestionAuthorityResponseDto::id);
 
 	private static final Comparator<RegulatoryIngestionFrameworkResponseDto> FRAMEWORK_ORDER = Comparator
 		.comparing(RegulatoryIngestionFrameworkResponseDto::name)
@@ -65,7 +65,7 @@ public final class DashboardMapper {
 	private DashboardMapper() {
 	}
 
-	public static DashboardResponseDto toResponseDto(List<RegulatoryAuthorityResponseDto> authorities,
+	public static DashboardResponseDto toResponseDto(List<RegulatoryIngestionAuthorityResponseDto> authorities,
 			List<RegulatoryIngestionFrameworkResponseDto> frameworks, List<RegulatoryIngestionFileResponseDto> files,
 			List<RegulatoryIngestionRequirementResponseDto> requirements,
 			List<ControlMappingApiMappingResponseDto> mappings, List<ControlApiControlGroupResponseDto> groups,
@@ -125,10 +125,11 @@ public final class DashboardMapper {
 	}
 
 	private static Map<UUID, DashboardMappedRequirement> requirementReferences(
-			List<RegulatoryAuthorityResponseDto> authorities, List<RegulatoryIngestionFrameworkResponseDto> frameworks,
-			List<RegulatoryIngestionFileResponseDto> files,
+			List<RegulatoryIngestionAuthorityResponseDto> authorities,
+			List<RegulatoryIngestionFrameworkResponseDto> frameworks, List<RegulatoryIngestionFileResponseDto> files,
 			List<RegulatoryIngestionRequirementResponseDto> requirements) {
-		Map<UUID, RegulatoryAuthorityResponseDto> authorityById = byId(authorities, RegulatoryAuthorityResponseDto::id);
+		Map<UUID, RegulatoryIngestionAuthorityResponseDto> authorityById = byId(authorities,
+				RegulatoryIngestionAuthorityResponseDto::id);
 		Map<UUID, RegulatoryIngestionFrameworkResponseDto> frameworkById = byId(frameworks,
 				RegulatoryIngestionFrameworkResponseDto::id);
 		Map<UUID, RegulatoryIngestionFileResponseDto> fileById = byId(files, RegulatoryIngestionFileResponseDto::id);
@@ -137,7 +138,7 @@ public final class DashboardMapper {
 			RegulatoryIngestionFileResponseDto file = fileById.get(requirement.fileId());
 			RegulatoryIngestionFrameworkResponseDto framework = file == null ? null
 					: frameworkById.get(file.frameworkId());
-			RegulatoryAuthorityResponseDto authority = framework == null ? null
+			RegulatoryIngestionAuthorityResponseDto authority = framework == null ? null
 					: authorityById.get(framework.authorityId());
 			if (authority != null) {
 				references.putIfAbsent(requirement.id(),
@@ -208,7 +209,7 @@ public final class DashboardMapper {
 									leaves.size()))));
 	}
 
-	private static DashboardAuthority toAuthority(RegulatoryAuthorityResponseDto authority,
+	private static DashboardAuthority toAuthority(RegulatoryIngestionAuthorityResponseDto authority,
 			Map<UUID, List<DashboardFramework>> frameworksByAuthority) {
 		return new DashboardAuthority(authority.id(), authority.name(), authority.jurisdiction(), authority.enabled(),
 				authority.createdAt(), authority.createdBy(), children(frameworksByAuthority, authority.id()));
@@ -227,8 +228,9 @@ public final class DashboardMapper {
 	private static DashboardFile toFile(RegulatoryIngestionFileResponseDto file,
 			Map<UUID, List<DashboardRequirement>> requirementTreesByFile, Map<UUID, DashboardCoverage> coverageByFile) {
 		return new DashboardFile(file.id(), file.title(), file.sourceUrl(), file.versionLabel(), file.publicationDate(),
-				file.ingestionStatus(), file.contentType(), file.sizeBytes(), file.originalFileName(), file.storedAt(),
-				file.createdAt(), file.createdBy(), coverageByFile.getOrDefault(file.id(), new DashboardCoverage(0, 0)),
+				RegulatoryFileMapper.toIngestionStatus(file.ingestionStatus()), file.contentType(), file.sizeBytes(),
+				file.originalFileName(), file.storedAt(), file.createdAt(), file.createdBy(),
+				coverageByFile.getOrDefault(file.id(), new DashboardCoverage(0, 0)),
 				children(requirementTreesByFile, file.id()));
 	}
 

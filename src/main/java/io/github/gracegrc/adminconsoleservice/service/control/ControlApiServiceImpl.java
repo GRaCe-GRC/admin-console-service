@@ -1,22 +1,18 @@
 package io.github.gracegrc.adminconsoleservice.service.control;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.ControlGroupMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.ControlMapper;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlGroupRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlGroupUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlUpdateRequestDto;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ControlApiServiceImpl implements ControlApiService {
-
-	static final String CREATED_BY = "admin-console";
 
 	private final ControlApiClient controlApiClient;
 
@@ -40,13 +36,13 @@ public class ControlApiServiceImpl implements ControlApiService {
 	}
 
 	@Override
-	public UUID createControlGroup(ControlGroupRequestDto request) {
-		return controlApiClient.createControlGroup(ControlGroupMapper.toControlApiRequest(request, CREATED_BY));
+	public UUID createControlGroup(ControlApiControlGroupRequestDto request) {
+		return controlApiClient.createControlGroup(request);
 	}
 
 	@Override
-	public void updateControlGroup(UUID id, ControlGroupUpdateRequestDto request) {
-		controlApiClient.updateControlGroup(id, ControlGroupMapper.toControlApiUpdateRequest(request));
+	public void updateControlGroup(UUID id, ControlApiControlGroupUpdateRequestDto request) {
+		controlApiClient.updateControlGroup(id, request);
 	}
 
 	@Override
@@ -55,13 +51,13 @@ public class ControlApiServiceImpl implements ControlApiService {
 	}
 
 	@Override
-	public UUID createControl(ControlRequestDto request) {
-		return controlApiClient.createControl(ControlMapper.toControlApiRequest(request, CREATED_BY));
+	public UUID createControl(ControlApiControlRequestDto request) {
+		return controlApiClient.createControl(request);
 	}
 
 	@Override
-	public void updateControl(UUID id, ControlUpdateRequestDto request) {
-		controlApiClient.updateControl(id, ControlMapper.toControlApiUpdateRequest(request));
+	public void updateControl(UUID id, ControlApiControlUpdateRequestDto request) {
+		controlApiClient.updateControl(id, request);
 	}
 
 	@Override

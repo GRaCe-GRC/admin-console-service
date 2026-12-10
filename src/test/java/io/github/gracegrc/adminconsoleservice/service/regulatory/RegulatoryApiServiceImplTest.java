@@ -5,10 +5,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkUpdateRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiAuthorityUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFileUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryApiFrameworkUpdateRequestDto;
@@ -37,30 +33,33 @@ class RegulatoryApiServiceImplTest {
 	private RegulatoryApiServiceImpl regulatoryApiService;
 
 	@Test
-	void updateAuthoritySendsEveryFieldToTheRegulatoryApi() {
-		regulatoryApiService.updateAuthority(ID, new RegulatoryAuthorityUpdateRequestDto("EBA", "EU", false));
+	void updateAuthorityPassesTheRequestToTheClient() {
+		RegulatoryApiAuthorityUpdateRequestDto request = new RegulatoryApiAuthorityUpdateRequestDto("EBA", "EU", false);
 
-		then(regulatoryApiClient).should().updateAuthority(ID, new RegulatoryApiAuthorityUpdateRequestDto("EBA", "EU", false));
+		regulatoryApiService.updateAuthority(ID, request);
+
+		then(regulatoryApiClient).should().updateAuthority(ID, request);
 	}
 
 	@Test
-	void updateFrameworkSendsEveryFieldToTheRegulatoryApi() {
-		regulatoryApiService.updateFramework(ID, new RegulatoryFrameworkUpdateRequestDto("DORA", null, null, true));
+	void updateFrameworkPassesTheRequestToTheClient() {
+		RegulatoryApiFrameworkUpdateRequestDto request = new RegulatoryApiFrameworkUpdateRequestDto("DORA", null, null,
+				true);
 
-		then(regulatoryApiClient).should()
-			.updateFramework(ID, new RegulatoryApiFrameworkUpdateRequestDto("DORA", null, null, true));
+		regulatoryApiService.updateFramework(ID, request);
+
+		then(regulatoryApiClient).should().updateFramework(ID, request);
 	}
 
 	@Test
-	void updateFileSendsEveryFieldToTheRegulatoryApi() {
+	void updateFilePassesTheRequestToTheClient() {
 		LocalDate publicationDate = LocalDate.parse("2022-12-27");
+		RegulatoryApiFileUpdateRequestDto request = new RegulatoryApiFileUpdateRequestDto("DORA",
+				"https://example.org/dora", "OJ L 333", publicationDate);
 
-		regulatoryApiService.updateFile(FILE_ID,
-				new RegulatoryFileUpdateRequestDto("DORA", "https://example.org/dora", "OJ L 333", publicationDate));
+		regulatoryApiService.updateFile(FILE_ID, request);
 
-		then(regulatoryApiClient).should()
-			.updateFile(FILE_ID, new RegulatoryApiFileUpdateRequestDto("DORA", "https://example.org/dora", "OJ L 333",
-					publicationDate));
+		then(regulatoryApiClient).should().updateFile(FILE_ID, request);
 	}
 
 	@Test
@@ -73,11 +72,13 @@ class RegulatoryApiServiceImplTest {
 	}
 
 	@Test
-	void updateRequirementSendsEveryFieldToTheRegulatoryApi() {
-		regulatoryApiService.updateRequirement(ID, new RegulatoryRequirementUpdateRequestDto("Art. 5", null, null));
+	void updateRequirementPassesTheRequestToTheClient() {
+		RegulatoryApiRequirementUpdateRequestDto request = new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null,
+				null);
 
-		then(regulatoryApiClient).should()
-			.updateRequirement(ID, new RegulatoryApiRequirementUpdateRequestDto("Art. 5", null, null));
+		regulatoryApiService.updateRequirement(ID, request);
+
+		then(regulatoryApiClient).should().updateRequirement(ID, request);
 	}
 
 }

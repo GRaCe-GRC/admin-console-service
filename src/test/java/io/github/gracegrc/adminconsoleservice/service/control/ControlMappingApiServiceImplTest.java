@@ -5,8 +5,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlMappingApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
@@ -35,13 +33,13 @@ class ControlMappingApiServiceImplTest {
 	private ControlMappingApiServiceImpl controlMappingApiService;
 
 	@Test
-	void createMappingSendsTheMappingCreatedByTheAdminConsoleAndReturnsItsId() {
-		given(controlMappingApiClient.createMapping(
-				new ControlMappingApiMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, "Covers it", "admin-console")))
-			.willReturn(MAPPING_ID);
+	void createMappingPassesTheRequestToTheClient() {
+		ControlMappingApiMappingRequestDto request = new ControlMappingApiMappingRequestDto(REQUIREMENT_ID, CONTROL_ID,
+				"Covers it", "admin-console");
 
-		assertThat(controlMappingApiService
-			.createMapping(new ControlMappingRequestDto(REQUIREMENT_ID, CONTROL_ID, "Covers it"))).isEqualTo(MAPPING_ID);
+		given(controlMappingApiClient.createMapping(request)).willReturn(MAPPING_ID);
+
+		assertThat(controlMappingApiService.createMapping(request)).isEqualTo(MAPPING_ID);
 	}
 
 	@Test
@@ -72,11 +70,12 @@ class ControlMappingApiServiceImplTest {
 	}
 
 	@Test
-	void updateMappingSendsTheRationale() {
-		controlMappingApiService.updateMapping(MAPPING_ID, new ControlMappingUpdateRequestDto("Now covers it"));
+	void updateMappingPassesTheRequestToTheClient() {
+		ControlMappingApiMappingUpdateRequestDto request = new ControlMappingApiMappingUpdateRequestDto("Now covers it");
 
-		then(controlMappingApiClient).should()
-			.updateMapping(MAPPING_ID, new ControlMappingApiMappingUpdateRequestDto("Now covers it"));
+		controlMappingApiService.updateMapping(MAPPING_ID, request);
+
+		then(controlMappingApiClient).should().updateMapping(MAPPING_ID, request);
 	}
 
 	@Test

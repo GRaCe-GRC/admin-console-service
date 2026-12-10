@@ -1,6 +1,8 @@
 package io.github.gracegrc.adminconsoleservice.domain.service;
 
+import io.github.gracegrc.adminconsoleservice.domain.mapper.ControlMappingMapper;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
+import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.ControlHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.domain.model.exception.RequirementHasMappingsException;
 import io.github.gracegrc.adminconsoleservice.service.control.ControlApiService;
@@ -43,7 +45,17 @@ public class MappingServiceImpl implements MappingService {
 			.runAsync(() -> controlApiService.findControlById(request.controlId()), dashboardExecutor);
 		requirement.join();
 		control.join();
-		return controlMappingApiService.createMapping(request);
+		return controlMappingApiService.createMapping(ControlMappingMapper.toControlMappingApiRequest(request));
+	}
+
+	@Override
+	public void updateMapping(UUID id, ControlMappingUpdateRequestDto request) {
+		controlMappingApiService.updateMapping(id, ControlMappingMapper.toControlMappingApiUpdateRequest(request));
+	}
+
+	@Override
+	public void deleteMapping(UUID id) {
+		controlMappingApiService.deleteMapping(id);
 	}
 
 	@Override

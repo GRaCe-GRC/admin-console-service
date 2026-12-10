@@ -14,13 +14,14 @@ import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardMappedRe
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardRequirement;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.DashboardResponseDto;
 import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlGroupResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiControlResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,9 +34,9 @@ class DashboardMapperTest {
 
 	private static final Instant STORED_AT = Instant.parse("2026-10-02T08:00:00Z");
 
-	private static final RegulatoryAuthorityResponseDto EBA = authority("EBA");
+	private static final RegulatoryIngestionAuthorityResponseDto EBA = authority("EBA");
 
-	private static final RegulatoryAuthorityResponseDto BAFIN = authority("BaFin");
+	private static final RegulatoryIngestionAuthorityResponseDto BAFIN = authority("BaFin");
 
 	private static final RegulatoryIngestionFrameworkResponseDto DORA = framework(EBA, "DORA");
 
@@ -206,10 +207,10 @@ class DashboardMapperTest {
 	@Test
 	void toResponseDtoShowsAFileWithoutContentAndAnUnknownStatusAsTheyAre() {
 		RegulatoryIngestionFileResponseDto awaiting = new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
-				DORA.id(), "Awaiting", null, null, LocalDate.parse("2025-01-01"), IngestionStatus.AWAITING_CONTENT, null,
-				null, null, null, CREATED_AT, "admin-console");
+				DORA.id(), "Awaiting", null, null, LocalDate.parse("2025-01-01"),
+				RegulatoryIngestionStatus.AWAITING_CONTENT, null, null, null, null, CREATED_AT, "admin-console");
 		RegulatoryIngestionFileResponseDto unknown = new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
-				DORA.id(), "Unknown", null, null, LocalDate.parse("2025-02-01"), IngestionStatus.UNKNOWN,
+				DORA.id(), "Unknown", null, null, LocalDate.parse("2025-02-01"), RegulatoryIngestionStatus.UNKNOWN,
 				"application/pdf", 2048L, "unknown.pdf", STORED_AT, CREATED_AT, "admin-console");
 
 		DashboardResponseDto dashboard = DashboardMapper.toResponseDto(List.of(EBA), List.of(DORA),
@@ -294,11 +295,11 @@ class DashboardMapperTest {
 			.orElseThrow();
 	}
 
-	private static RegulatoryAuthorityResponseDto authority(String name) {
-		return new RegulatoryAuthorityResponseDto(UUID.randomUUID(), name, "EU", CREATED_AT, true, "admin-console");
+	private static RegulatoryIngestionAuthorityResponseDto authority(String name) {
+		return new RegulatoryIngestionAuthorityResponseDto(UUID.randomUUID(), name, "EU", CREATED_AT, true, "admin-console");
 	}
 
-	private static RegulatoryIngestionFrameworkResponseDto framework(RegulatoryAuthorityResponseDto authority,
+	private static RegulatoryIngestionFrameworkResponseDto framework(RegulatoryIngestionAuthorityResponseDto authority,
 			String name) {
 		return new RegulatoryIngestionFrameworkResponseDto(UUID.randomUUID(), authority.id(), name, name + " short",
 				name + " citation", true, CREATED_AT, "admin-console");
@@ -308,7 +309,7 @@ class DashboardMapperTest {
 			String title, String publicationDate) {
 		return new RegulatoryIngestionFileResponseDto(UUID.randomUUID(), framework.id(), title,
 				"https://example.org/" + title, "v1", publicationDate == null ? null : LocalDate.parse(publicationDate),
-				IngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
+				RegulatoryIngestionStatus.STORED, "application/pdf", 1024L, title + ".pdf", STORED_AT, CREATED_AT, "admin-console");
 	}
 
 	private static RegulatoryIngestionRequirementResponseDto requirement(RegulatoryIngestionFileResponseDto file,

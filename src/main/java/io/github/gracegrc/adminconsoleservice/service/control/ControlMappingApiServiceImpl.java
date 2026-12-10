@@ -1,18 +1,15 @@
 package io.github.gracegrc.adminconsoleservice.service.control;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.ControlMappingApiClient;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.ControlMappingMapper;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.ControlMappingUpdateRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlMappingApiMappingUpdateRequestDto;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ControlMappingApiServiceImpl implements ControlMappingApiService {
-
-	static final String CREATED_BY = "admin-console";
 
 	private final ControlMappingApiClient controlMappingApiClient;
 
@@ -21,9 +18,8 @@ public class ControlMappingApiServiceImpl implements ControlMappingApiService {
 	}
 
 	@Override
-	public UUID createMapping(ControlMappingRequestDto request) {
-		return controlMappingApiClient
-			.createMapping(ControlMappingMapper.toControlMappingApiRequest(request, CREATED_BY));
+	public UUID createMapping(ControlMappingApiMappingRequestDto request) {
+		return controlMappingApiClient.createMapping(request);
 	}
 
 	@Override
@@ -42,8 +38,8 @@ public class ControlMappingApiServiceImpl implements ControlMappingApiService {
 	}
 
 	@Override
-	public void updateMapping(UUID id, ControlMappingUpdateRequestDto request) {
-		controlMappingApiClient.updateMapping(id, ControlMappingMapper.toControlMappingApiUpdateRequest(request));
+	public void updateMapping(UUID id, ControlMappingApiMappingUpdateRequestDto request) {
+		controlMappingApiClient.updateMapping(id, request);
 	}
 
 	@Override

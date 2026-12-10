@@ -222,6 +222,26 @@ curl -s -i -X PUT -H 'Content-Type: application/json' -d '{"rationale":"Covers t
 curl -s -i -X DELETE http://localhost:8082/api/dashboard/mappings/<mapping id>
 ```
 
+## Package layout
+Under `io.github.gracegrc.adminconsoleservice`:
+
+| Package | Holds |
+|---|---|
+| `boot` | The `RestClient` beans (`<Target>Config`) and the dashboard executor |
+| `boot/client` | One HTTP client per called service (`RegulatoryIngestionServiceClient`, `RegulatoryApiClient`, `ControlApiClient`, `ControlMappingApiClient`) |
+| `domain/controller` | `AdminConsoleServiceController` and `ApiExceptionHandler` |
+| `domain/service` | One service per screen resource (`DashboardService`, `RegulatoryAuthorityService`, `RegulatoryFrameworkService`, `RegulatoryFileService`, `RegulatoryRequirementService`, `ControlGroupService`, `ControlService`, `MappingService`): all coordination and business rules |
+| `domain/mapper` | Mapping between this service's DTOs and the called services' DTOs, including `createdBy`/`storedBy = admin-console`, and the dashboard assembly (`DashboardMapper`) |
+| `domain/model` | This service's DTOs and exceptions |
+| `service/regulatory`, `service/control` | One thin service per called system (`RegulatoryIngestionService`, `RegulatoryApiService`, `ControlApiService`, `ControlMappingApiService`) that delegates to its client |
+| `service/model/dto` | The called services' request and response DTOs |
+
+The rule: every controller endpoint, even a pass-through, goes through a `domain/service`. A class
+under `service/` uses only its own client, never calls another `service/` class and never uses
+`domain` types; `domain/service` maps with `domain/mapper` before and after calling it.
+`LayeringTest` (ArchUnit) fails the build when a `service/` class depends on `domain`, on another
+`service/` area or on another `service/` class, or when the controller depends on `service/`.
+
 ## Test and build
 ```bash
 ./mvnw verify

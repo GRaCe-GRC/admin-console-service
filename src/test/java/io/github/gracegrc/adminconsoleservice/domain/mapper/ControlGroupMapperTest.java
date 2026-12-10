@@ -16,7 +16,7 @@ class ControlGroupMapperTest {
 	@Test
 	void toControlApiRequestCopiesTheFieldsAndAddsCreatedBy() {
 		ControlApiControlGroupRequestDto request = ControlGroupMapper
-			.toControlApiRequest(new ControlGroupRequestDto(PARENT_GROUP_ID, "AC", "Access Control"), "admin-console");
+			.toControlApiRequest(new ControlGroupRequestDto(PARENT_GROUP_ID, "AC", "Access Control"));
 
 		assertThat(request).isEqualTo(
 				new ControlApiControlGroupRequestDto(PARENT_GROUP_ID, "AC", "Access Control", "admin-console"));
@@ -24,8 +24,7 @@ class ControlGroupMapperTest {
 
 	@Test
 	void toControlApiRequestKeepsAMissingParentGroup() {
-		assertThat(ControlGroupMapper.toControlApiRequest(new ControlGroupRequestDto(null, "AC", "Access Control"),
-				"admin-console"))
+		assertThat(ControlGroupMapper.toControlApiRequest(new ControlGroupRequestDto(null, "AC", "Access Control")))
 			.isEqualTo(new ControlApiControlGroupRequestDto(null, "AC", "Access Control", "admin-console"));
 	}
 

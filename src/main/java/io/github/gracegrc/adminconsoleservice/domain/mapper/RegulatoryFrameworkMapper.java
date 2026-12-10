@@ -7,13 +7,14 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 
 public final class RegulatoryFrameworkMapper {
 
+	private static final String CREATED_BY = "admin-console";
+
 	private RegulatoryFrameworkMapper() {
 	}
 
-	public static RegulatoryIngestionFrameworkRequestDto toIngestionRequest(RegulatoryFrameworkRequestDto request,
-			String createdBy) {
+	public static RegulatoryIngestionFrameworkRequestDto toIngestionRequest(RegulatoryFrameworkRequestDto request) {
 		return new RegulatoryIngestionFrameworkRequestDto(request.authorityId(), request.name(), request.shortName(),
-				request.citation(), createdBy);
+				request.citation(), CREATED_BY);
 	}
 
 	public static RegulatoryApiFrameworkUpdateRequestDto toRegulatoryApiUpdateRequest(

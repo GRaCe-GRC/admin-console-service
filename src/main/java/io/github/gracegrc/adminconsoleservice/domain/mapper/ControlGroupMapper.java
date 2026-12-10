@@ -7,13 +7,14 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.ControlApiContro
 
 public final class ControlGroupMapper {
 
+	private static final String CREATED_BY = "admin-console";
+
 	private ControlGroupMapper() {
 	}
 
-	public static ControlApiControlGroupRequestDto toControlApiRequest(ControlGroupRequestDto request,
-			String createdBy) {
+	public static ControlApiControlGroupRequestDto toControlApiRequest(ControlGroupRequestDto request) {
 		return new ControlApiControlGroupRequestDto(request.parentGroupId(), request.groupRef(), request.title(),
-				createdBy);
+				CREATED_BY);
 	}
 
 	public static ControlApiControlGroupUpdateRequestDto toControlApiUpdateRequest(

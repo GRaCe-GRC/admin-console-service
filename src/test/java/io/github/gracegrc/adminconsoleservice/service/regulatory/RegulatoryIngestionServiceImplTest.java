@@ -5,14 +5,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryIngestionServiceClient;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.IngestionStatus;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
@@ -20,6 +15,7 @@ import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngest
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionStatus;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,9 +39,6 @@ class RegulatoryIngestionServiceImplTest {
 	private static final RegulatoryIngestionAuthorityResponseDto INGESTION_AUTHORITY = new RegulatoryIngestionAuthorityResponseDto(
 			ID, "EBA", "EU", CREATED_AT, true, "admin-console");
 
-	private static final RegulatoryAuthorityResponseDto AUTHORITY = new RegulatoryAuthorityResponseDto(ID, "EBA", "EU",
-			CREATED_AT, true, "admin-console");
-
 	@Mock
 	private RegulatoryIngestionServiceClient regulatoryIngestionServiceClient;
 
@@ -53,20 +46,20 @@ class RegulatoryIngestionServiceImplTest {
 	private RegulatoryIngestionServiceImpl regulatoryIngestionService;
 
 	@Test
-	void createAuthoritySendsTheRequestWithCreatedByAdminConsole() {
-		given(regulatoryIngestionServiceClient
-			.createAuthority(new RegulatoryIngestionAuthorityRequestDto("EBA", "EU", "admin-console")))
-			.willReturn(ID);
+	void createAuthorityPassesTheRequestToTheClient() {
+		RegulatoryIngestionAuthorityRequestDto request = new RegulatoryIngestionAuthorityRequestDto("EBA", "EU",
+				"admin-console");
 
-		assertThat(regulatoryIngestionService.createAuthority(new RegulatoryAuthorityRequestDto("EBA", "EU")))
-			.isEqualTo(ID);
+		given(regulatoryIngestionServiceClient.createAuthority(request)).willReturn(ID);
+
+		assertThat(regulatoryIngestionService.createAuthority(request)).isEqualTo(ID);
 	}
 
 	@Test
-	void findAllAuthoritiesMapsTheListFromTheClient() {
+	void findAllAuthoritiesReturnsTheAuthoritiesFromTheClient() {
 		given(regulatoryIngestionServiceClient.findAllAuthorities()).willReturn(List.of(INGESTION_AUTHORITY));
 
-		assertThat(regulatoryIngestionService.findAllAuthorities()).containsExactly(AUTHORITY);
+		assertThat(regulatoryIngestionService.findAllAuthorities()).containsExactly(INGESTION_AUTHORITY);
 	}
 
 	@Test
@@ -77,14 +70,14 @@ class RegulatoryIngestionServiceImplTest {
 	}
 
 	@Test
-	void createFrameworkSendsTheRequestWithCreatedByAdminConsole() {
+	void createFrameworkPassesTheRequestToTheClient() {
 		UUID frameworkId = UUID.fromString("8a1b2c3d-4e5f-4a6b-9c7d-0e1f2a3b4c5d");
-		given(regulatoryIngestionServiceClient
-			.createFramework(new RegulatoryIngestionFrameworkRequestDto(ID, "DORA", "DORA", null, "admin-console")))
-			.willReturn(frameworkId);
+		RegulatoryIngestionFrameworkRequestDto request = new RegulatoryIngestionFrameworkRequestDto(ID, "DORA", "DORA",
+				null, "admin-console");
 
-		assertThat(regulatoryIngestionService.createFramework(new RegulatoryFrameworkRequestDto(ID, "DORA", "DORA", null)))
-			.isEqualTo(frameworkId);
+		given(regulatoryIngestionServiceClient.createFramework(request)).willReturn(frameworkId);
+
+		assertThat(regulatoryIngestionService.createFramework(request)).isEqualTo(frameworkId);
 	}
 
 	@Test
@@ -106,7 +99,7 @@ class RegulatoryIngestionServiceImplTest {
 	@Test
 	void findAllFilesReturnsTheFilesFromTheClient() {
 		List<RegulatoryIngestionFileResponseDto> files = List.of(new RegulatoryIngestionFileResponseDto(UUID.randomUUID(),
-				ID, "DORA", null, null, null, IngestionStatus.AWAITING_CONTENT, null, null, null, null, CREATED_AT,
+				ID, "DORA", null, null, null, RegulatoryIngestionStatus.AWAITING_CONTENT, null, null, null, null, CREATED_AT,
 				"admin-console"));
 		given(regulatoryIngestionServiceClient.findAllFiles()).willReturn(files);
 
@@ -114,16 +107,15 @@ class RegulatoryIngestionServiceImplTest {
 	}
 
 	@Test
-	void createFileSendsTheRequestWithCreatedByAdminConsole() {
+	void createFilePassesTheRequestToTheClient() {
 		UUID fileId = UUID.fromString("9b2c3d4e-5f60-4b7c-8d9e-1f2a3b4c5d6e");
 		LocalDate publicationDate = LocalDate.parse("2022-12-27");
-		given(regulatoryIngestionServiceClient.createFile(new RegulatoryIngestionFileRequestDto(ID, "DORA",
-				"https://example.org/dora", "OJ L 333", publicationDate, "admin-console")))
-			.willReturn(fileId);
+		RegulatoryIngestionFileRequestDto request = new RegulatoryIngestionFileRequestDto(ID, "DORA",
+				"https://example.org/dora", "OJ L 333", publicationDate, "admin-console");
 
-		assertThat(regulatoryIngestionService.createFile(
-				new RegulatoryFileRequestDto(ID, "DORA", "https://example.org/dora", "OJ L 333", publicationDate)))
-			.isEqualTo(fileId);
+		given(regulatoryIngestionServiceClient.createFile(request)).willReturn(fileId);
+
+		assertThat(regulatoryIngestionService.createFile(request)).isEqualTo(fileId);
 	}
 
 	@Test
@@ -134,10 +126,11 @@ class RegulatoryIngestionServiceImplTest {
 	}
 
 	@Test
-	void storeFileContentSendsTheFileWithStoredByAdminConsole() {
+	void storeFileContentPassesTheFileAndStoredByToTheClient() {
 		MockMultipartFile file = new MockMultipartFile("file", "dora.pdf", "application/pdf", new byte[] { 1 });
 
-		regulatoryIngestionService.storeFileContent(ID, file);
+		regulatoryIngestionService.storeFileContent(ID,
+				new RegulatoryIngestionFileContentRequestDto(file, "admin-console"));
 
 		then(regulatoryIngestionServiceClient).should().storeFileContent(ID, file, "admin-console");
 	}
@@ -161,16 +154,15 @@ class RegulatoryIngestionServiceImplTest {
 	}
 
 	@Test
-	void createRequirementSendsTheRequestWithCreatedByAdminConsole() {
+	void createRequirementPassesTheRequestToTheClient() {
 		UUID requirementId = UUID.fromString("5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f");
 		UUID parentId = UUID.fromString("6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f1a");
-		given(regulatoryIngestionServiceClient.createRequirement(new RegulatoryIngestionRequirementRequestDto(ID,
-				parentId, "Art. 5(2)", "Governance", "Financial entities shall...", "admin-console")))
-			.willReturn(requirementId);
+		RegulatoryIngestionRequirementRequestDto request = new RegulatoryIngestionRequirementRequestDto(ID, parentId,
+				"Art. 5(2)", "Governance", "Financial entities shall...", "admin-console");
 
-		assertThat(regulatoryIngestionService.createRequirement(new RegulatoryRequirementRequestDto(ID, parentId,
-				"Art. 5(2)", "Governance", "Financial entities shall...")))
-			.isEqualTo(requirementId);
+		given(regulatoryIngestionServiceClient.createRequirement(request)).willReturn(requirementId);
+
+		assertThat(regulatoryIngestionService.createRequirement(request)).isEqualTo(requirementId);
 	}
 
 	@Test
@@ -179,4 +171,5 @@ class RegulatoryIngestionServiceImplTest {
 
 		then(regulatoryIngestionServiceClient).should().deleteRequirement(ID);
 	}
+
 }

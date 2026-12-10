@@ -1,30 +1,22 @@
 package io.github.gracegrc.adminconsoleservice.service.regulatory;
 
 import io.github.gracegrc.adminconsoleservice.boot.client.RegulatoryIngestionServiceClient;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryAuthorityMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFileMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryFrameworkMapper;
-import io.github.gracegrc.adminconsoleservice.domain.mapper.RegulatoryRequirementMapper;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryAuthorityResponseDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFileRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryFrameworkRequestDto;
-import io.github.gracegrc.adminconsoleservice.domain.model.dto.RegulatoryRequirementRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityRequestDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionAuthorityResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileContentResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFileResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionFrameworkResponseDto;
+import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementRequestDto;
 import io.github.gracegrc.adminconsoleservice.service.model.dto.RegulatoryIngestionRequirementResponseDto;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionService {
-
-	static final String CREATED_BY = "admin-console";
-
-	static final String STORED_BY = "admin-console";
 
 	private final RegulatoryIngestionServiceClient regulatoryIngestionServiceClient;
 
@@ -33,17 +25,13 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
-	public UUID createAuthority(RegulatoryAuthorityRequestDto request) {
-		return regulatoryIngestionServiceClient
-			.createAuthority(RegulatoryAuthorityMapper.toIngestionRequest(request, CREATED_BY));
+	public UUID createAuthority(RegulatoryIngestionAuthorityRequestDto request) {
+		return regulatoryIngestionServiceClient.createAuthority(request);
 	}
 
 	@Override
-	public List<RegulatoryAuthorityResponseDto> findAllAuthorities() {
-		return regulatoryIngestionServiceClient.findAllAuthorities()
-			.stream()
-			.map(RegulatoryAuthorityMapper::toResponseDto)
-			.toList();
+	public List<RegulatoryIngestionAuthorityResponseDto> findAllAuthorities() {
+		return regulatoryIngestionServiceClient.findAllAuthorities();
 	}
 
 	@Override
@@ -52,9 +40,8 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
-	public UUID createFramework(RegulatoryFrameworkRequestDto request) {
-		return regulatoryIngestionServiceClient
-			.createFramework(RegulatoryFrameworkMapper.toIngestionRequest(request, CREATED_BY));
+	public UUID createFramework(RegulatoryIngestionFrameworkRequestDto request) {
+		return regulatoryIngestionServiceClient.createFramework(request);
 	}
 
 	@Override
@@ -68,8 +55,8 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
-	public UUID createFile(RegulatoryFileRequestDto request) {
-		return regulatoryIngestionServiceClient.createFile(RegulatoryFileMapper.toIngestionRequest(request, CREATED_BY));
+	public UUID createFile(RegulatoryIngestionFileRequestDto request) {
+		return regulatoryIngestionServiceClient.createFile(request);
 	}
 
 	@Override
@@ -83,8 +70,8 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
-	public void storeFileContent(UUID id, MultipartFile file) {
-		regulatoryIngestionServiceClient.storeFileContent(id, file, STORED_BY);
+	public void storeFileContent(UUID id, RegulatoryIngestionFileContentRequestDto request) {
+		regulatoryIngestionServiceClient.storeFileContent(id, request.file(), request.storedBy());
 	}
 
 	@Override
@@ -93,9 +80,8 @@ public class RegulatoryIngestionServiceImpl implements RegulatoryIngestionServic
 	}
 
 	@Override
-	public UUID createRequirement(RegulatoryRequirementRequestDto request) {
-		return regulatoryIngestionServiceClient
-			.createRequirement(RegulatoryRequirementMapper.toIngestionRequest(request, CREATED_BY));
+	public UUID createRequirement(RegulatoryIngestionRequirementRequestDto request) {
+		return regulatoryIngestionServiceClient.createRequirement(request);
 	}
 
 	@Override
